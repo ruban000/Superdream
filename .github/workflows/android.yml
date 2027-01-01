@@ -9,6 +9,10 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'ANDROID_PORT.md'
+      - 'README.md'
+      - '.gitignore'
+      - 'FILE_LICENSES.json'
       - 'ios/Console/Core.c'
       - 'ios/Platform/Core/**'
       - '.github/workflows/android.yml'

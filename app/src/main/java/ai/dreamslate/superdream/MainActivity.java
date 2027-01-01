@@ -324,14 +324,17 @@ public final class MainActivity extends Activity {
                 if (rom == null) throw new IllegalStateException("Import the unmodified English revision 0 Pokémon Emerald ROM first.");
                 GraphicsPackCatalog.Match match = GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);
                 if (match == null) throw new IllegalStateException("No matching public Emerald graphics pack is available.");
+                String folderUri=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
+                if(folderUri==null)throw new IllegalStateException("Choose your graphics save folder first.");
+                DocumentFile saveFolder=DocumentFile.fromTreeUri(this,Uri.parse(folderUri));
+                if(saveFolder==null||!saveFolder.canWrite())throw new java.io.IOException("The selected graphics folder is not writable. Choose it again.");
                 InputStream in = getContentResolver().openInputStream(uri);
                 if (in == null) throw new java.io.IOException("Cannot open selected graphics archive");
-                File installed = GraphicsPackInstaller.importArchive(this, match, in, (done,total,phase)->handler.post(()->{
+                DocumentFile installed = GraphicsPackInstaller.importArchive(this, match, in, saveFolder, (done,total,phase)->handler.post(()->{
                     label.setText(phase);
                     bar.setProgress(total<=0?0:(int)Math.min(1000,done*1000/total));
                 }));
-                result = "Downloaded graphics archive verified and installed successfully.\n\nLocation: " + installed.getAbsolutePath()
-                        + "\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
+                result = "Graphics pack verified and extracted directly into your selected folder.\n\nLocation: " + installed.getUri() + "\n\nThe renderer integration is the next development stage; Classic mode remains available.";
             } catch (Exception e) {
                 result = "Graphics import failed: " + (e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());
             }
@@ -366,20 +369,19 @@ public final class MainActivity extends Activity {
             try {
                 File rom=null; for(File f:games) if(f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")&&GraphicsPackCatalog.ROM.equals(GraphicsPackCatalog.sha1(f))){rom=f;break;}
                 if(rom==null) throw new IllegalStateException("Enhanced graphics require the unmodified English revision 0 Pokémon Emerald ROM.");
-                if(GraphicsPackInstaller.installed(this,GraphicsPackCatalog.ROM)) message="The verified Emerald graphics pack is already installed.";
+                String folder=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
+                DocumentFile saveFolder=folder==null?null:DocumentFile.fromTreeUri(this,Uri.parse(folder));
+                if(saveFolder==null||!saveFolder.canWrite())throw new IllegalStateException("Choose your graphics save folder first.");
+                if(GraphicsPackInstaller.installed(this,GraphicsPackCatalog.ROM,saveFolder)) message="The verified Emerald graphics pack is already extracted in your selected folder. Superdream will read its assets from there; no repeated extraction is needed.";
                 else {
                     handler.post(()->progressText.setText("Connecting to the graphics catalogue…"));
                     GraphicsPackCatalog.Match m=GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);
                     if(m==null) throw new IllegalStateException("No matching public graphics pack is available.");
-                    String folder=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
-                    if(folder==null) throw new IllegalStateException("Choose your graphics save folder first, then run the download again.");
-                    DocumentFile saveFolder=DocumentFile.fromTreeUri(this,Uri.parse(folder));
-                    if(saveFolder==null||!saveFolder.canWrite()) throw new java.io.IOException("The selected graphics folder is no longer writable. Choose it again.");
-                    File installed=GraphicsPackInstaller.install(this,m,saveFolder,(done,total,phase)->handler.post(()->{
+                    DocumentFile installed=GraphicsPackInstaller.install(this,m,saveFolder,(done,total,phase)->handler.post(()->{
                         progressText.setText(phase);
                         progress.setProgress(total<=0?0:(int)Math.min(1000,done*1000/total));
                     }));
-                    message="Graphics pack downloaded and saved to your selected folder. It was then verified and extracted into Superdream’s private graphics storage.\n\nPrivate location: "+installed.getAbsolutePath()+"\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
+                    message="Graphics pack downloaded, verified and extracted directly into your selected folder. Superdream will read the extracted assets from that location; no repeated extraction is needed.\n\nExtracted folder: "+installed.getUri()+"\n\nThe live 3D gameplay renderer is the next development stage; Classic mode remains available.";
                 }
             } catch(Exception e) { message="Graphics installation failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()); }
             final String result=message;

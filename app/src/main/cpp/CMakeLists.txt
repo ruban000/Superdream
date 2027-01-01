@@ -28,6 +28,7 @@ add_library(superdream_native SHARED native.cpp ../../../../ios/Console/Core.c)
 target_include_directories(superdream_native PRIVATE
     "${MGBA_SOURCE_DIR}/include"
     "${MGBA_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_BINARY_DIR}/mgba/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../../ios/Platform/Core")
 find_library(android-log log REQUIRED)
 target_link_libraries(superdream_native PRIVATE mgba ${android-log})

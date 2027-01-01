@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
         hero.addView(heroTitle, new LinearLayout.LayoutParams(-1, dp(34)));
         TextView heroBody = text("Import a Game Boy, Game Boy Color or Game Boy Advance ROM to add it to your library.", 13);
         heroBody.setTextColor(Color.rgb(211, 202, 230));
-        hero.addView(heroBody, new LinearLayout.LayoutParams(-1, dp(54)));
+        hero.addView(heroBody, new LinearLayout.LayoutParams(-1, dp(40)));
         Button add = button("+   IMPORT GAME");
         add.setTextSize(14);
         add.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -555,7 +555,7 @@ public final class MainActivity extends Activity {
         screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         screen.setFilterBitmap(true);
         screen.setBackgroundColor(Color.BLACK);
-        LinearLayout.LayoutParams screenParams = new LinearLayout.LayoutParams(-1, 0, 0.75f);
+        LinearLayout.LayoutParams screenParams = new LinearLayout.LayoutParams(-1, dp(104));
         screenParams.topMargin = dp(6);
         screenParams.bottomMargin = dp(6);
         side.addView(screen, screenParams);
@@ -563,22 +563,22 @@ public final class MainActivity extends Activity {
         TextView panelLabel = text("GAME CONTROLS", 12);
         panelLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         panelLabel.setTextColor(Color.rgb(190, 177, 224));
-        side.addView(panelLabel, new LinearLayout.LayoutParams(-1, dp(28)));
+        side.addView(panelLabel, new LinearLayout.LayoutParams(-1, dp(20)));
 
         LinearLayout directions = new LinearLayout(this);
         directions.setOrientation(LinearLayout.VERTICAL);
         directions.setGravity(Gravity.CENTER);
         LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER);
-        top.addView(pad("▲", UP), padParams(42)); directions.addView(top);
+        top.addView(pad("▲", UP), padParams(32)); directions.addView(top);
         LinearLayout middle = new LinearLayout(this); middle.setGravity(Gravity.CENTER);
         middle.addView(pad("◀", LEFT), padParams(42));
         middle.addView(pad("▼", DOWN), padParams(42));
         middle.addView(pad("▶", RIGHT), padParams(42)); directions.addView(middle);
-        side.addView(directions, new LinearLayout.LayoutParams(-1, dp(100)));
+        side.addView(directions, new LinearLayout.LayoutParams(-1, dp(76)));
 
         LinearLayout action = new LinearLayout(this); action.setGravity(Gravity.CENTER);
-        action.addView(pad("B", B), padParams(50)); action.addView(pad("A", A), padParams(50));
-        side.addView(action, new LinearLayout.LayoutParams(-1, dp(60)));
+        action.addView(pad("B", B), padParams(40)); action.addView(pad("A", A), padParams(40));
+        side.addView(action, new LinearLayout.LayoutParams(-1, dp(46)));
 
         LinearLayout bottom = new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         bottom.addView(pad("SELECT", SELECT), padParams(42));

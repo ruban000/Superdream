@@ -5541,6 +5541,11 @@
       "license": "MIT",
       "source": "app/src/main/java/ai/dreamslate/superdream/ModelPreviewActivity.java",
       "sha256": "eb34bc823c8a027453ae2420cab19f6e9c959cde69108f06850fa1a16bf196b9"
+    },
+    "app/src/main/java/ai/dreamslate/superdream/GraphicsPackCatalog.java": {
+      "license": "MIT",
+      "source": "app/src/main/java/ai/dreamslate/superdream/GraphicsPackCatalog.java",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   },
   "inventory": {

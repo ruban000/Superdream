@@ -172,7 +172,12 @@ final class EnhancedFieldView extends FrameLayout {
             loadedMap = id;
             meshes = new ArrayList<>();
             try {
-                String stem = (id & 255) + "." + (id >>> 8);
+                // The iOS renderer treats Emerald map 0x0900 as its synthetic
+                // town origin. It is composed from the route mesh (0x1000),
+                // placed one route-height south; there is no regions/0.9 asset.
+                boolean townOrigin = id == 0x0900;
+                int assetId = townOrigin ? 0x1000 : id;
+                String stem = (assetId & 255) + "." + (assetId >>> 8);
                 JSONObject header;
                 try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM, "regions/" + stem + ".json")) {
                     header = new JSONObject(new String(readAll(in), java.nio.charset.StandardCharsets.UTF_8));
@@ -208,6 +213,7 @@ final class EnhancedFieldView extends FrameLayout {
                         int v=vertex+index*20;
                         float x=data.getShort(v)/768f, py=data.getShort(v+2)/768f, z=data.getShort(v+4)/768f;
                         float wx=(x*co-z*si)*scale+tx, wz=(x*si+z*co)*scale+tz;
+                    if (townOrigin) wz -= header.optInt("height", 0);
                         float nx=(data.get(v+10)&255)/127.5f-1f, ny=(data.get(v+11)&255)/127.5f-1f, nz=(data.get(v+12)&255)/127.5f-1f;
                         float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
                         vertices[out++]=wx; vertices[out++]=py*scale+(float)yOffset; vertices[out++]=wz;
@@ -217,7 +223,7 @@ final class EnhancedFieldView extends FrameLayout {
                 }
                 if(out!=vertices.length)throw new IllegalStateException("Region geometry decode mismatch");
                 meshes.add(new Mesh(vertices));
-                setStatus("Enhanced 3D field · map " + stem + " · live player tracking");
+                setStatus("Enhanced 3D field · " + (townOrigin ? "town origin via route mesh" : "map " + stem) + " · live player tracking");
             } catch (Exception error) {
                 setStatus("3D map unavailable: " + (error.getMessage()==null?error.getClass().getSimpleName():error.getMessage()));
             }

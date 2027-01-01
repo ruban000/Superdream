@@ -114,15 +114,14 @@ final class EnhancedFieldView extends FrameLayout {
                 setStatus("Enter an outdoor Emerald map to load its 3D scene");
                 return;
             }
-            if (map != loadedMap) loadMap(map);
-            if (meshes.isEmpty()) return;
-
             float px = 10f, pz = 10f;
             int actors = Math.min(16, Math.max(0, snapshot[7] >>> 16));
             for (int i = 0; i < actors; i++) {
                 int b = 8 + i * 8;
                 if (snapshot[b] == 255) { px = snapshot[b + 1]; pz = snapshot[b + 2]; break; }
             }
+            if (map != loadedMap) loadMap(map, px, pz);
+            if (meshes.isEmpty()) return;
             Matrix.setLookAtM(view, 0, px + 8.5f, 13.5f, pz + 10.5f, px, 0f, pz, 0f, 1f, 0f);
             Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
             GLES20.glUseProgram(program);
@@ -168,13 +167,10 @@ final class EnhancedFieldView extends FrameLayout {
             GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);
         }
 
-        private void loadMap(int id) {
+        private void loadMap(int id, float playerX, float playerZ) {
             loadedMap = id;
             meshes = new ArrayList<>();
             try {
-                // The iOS renderer treats Emerald map 0x0900 as its synthetic
-                // town origin. It is composed from the route mesh (0x1000),
-                // placed one route-height south; there is no regions/0.9 asset.
                 boolean townOrigin = id == 0x0900;
                 int assetId = townOrigin ? 0x1000 : id;
                 String stem = (assetId & 255) + "." + (assetId >>> 8);
@@ -190,40 +186,82 @@ final class EnhancedFieldView extends FrameLayout {
                 }
                 if (raw.length != bytes) throw new IllegalArgumentException("Region mesh size does not match its signed metadata");
                 JSONArray chunks = header.getJSONArray("chunks");
-                long indices = 0;
-                for (int i=0;i<chunks.length();i++) indices += chunks.getJSONObject(i).getInt("count");
-                if (indices <= 0 || indices > 900000) throw new IllegalArgumentException("Region is too large for this device");
-                float[] vertices = new float[(int)indices * 9];
                 ByteBuffer data = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
-                int out = 0;
-                for (int i=0;i<chunks.length();i++) {
-                    JSONObject c = chunks.getJSONObject(i);
-                    int start=c.getInt("start"), count=c.getInt("count"), vertex=c.getInt("vertex");
+
+                List<Integer> order = new ArrayList<>();
+                for (int i=0;i<chunks.length();i++) order.add(i);
+                order.sort((a,b) -> {
+                    try {
+                        JSONObject ca=chunks.getJSONObject(a), cb=chunks.getJSONObject(b);
+                        float ax=(float)ca.getDouble("x")-playerX, az=(float)ca.getDouble("z")-playerZ;
+                        float bx=(float)cb.getDouble("x")-playerX, bz=(float)cb.getDouble("z")-playerZ;
+                        return Float.compare(ax*ax+az*az,bx*bx+bz*bz);
+                    } catch(Exception ignored) { return Integer.compare(a,b); }
+                });
+
+                // Keep decoded geometry bounded on phones: nearest chunks first,
+                // with a 600k-index (~21.6 MiB) working-set budget.
+                int remaining=600000, selected=0;
+                for (int chunkIndex : order) {
+                    if (remaining < 3) break;
+                    JSONObject c=chunks.getJSONObject(chunkIndex);
                     float tx=(float)c.getDouble("x"), tz=(float)c.getDouble("z");
-                    float scale=(float)c.getDouble("scale"), yaw=(float)c.getDouble("yaw");
-                    float yOffset=(float)c.optDouble("y",0);
+                    float dx=tx-playerX, dz=tz-playerZ;
+                    if (dx*dx+dz*dz > 52f*52f) continue;
+                    int start=c.getInt("start"), count=c.getInt("count"), vertex=c.getInt("vertex");
                     int vertexCount=(start-vertex)/20;
                     if(vertex<0||start<=vertex||(start-vertex)%20!=0||count<=0||count%3!=0||
                             start>raw.length||count>(raw.length-start)/4||vertexCount<=0)
                         throw new IllegalArgumentException("Invalid region chunk bounds");
-                    float co=(float)Math.cos(yaw), si=(float)Math.sin(yaw);
-                    for(int k=0;k<count;k++) {
+                    int drawCount=Math.min(count,remaining-(remaining%3));
+                    if(drawCount<3) break;
+                    float scale=(float)c.getDouble("scale"), yaw=(float)c.getDouble("yaw");
+                    float yOffset=(float)c.optDouble("y",0), co=(float)Math.cos(yaw), si=(float)Math.sin(yaw);
+                    float[] vertices=new float[drawCount*9];
+                    int out=0;
+                    for(int k=0;k<drawCount;k++) {
                         int index=data.getInt(start+k*4);
                         if(index<0||index>=vertexCount)throw new IllegalArgumentException("Invalid region triangle index");
                         int v=vertex+index*20;
                         float x=data.getShort(v)/768f, py=data.getShort(v+2)/768f, z=data.getShort(v+4)/768f;
                         float wx=(x*co-z*si)*scale+tx, wz=(x*si+z*co)*scale+tz;
-                    if (townOrigin) wz -= header.optInt("height", 0);
+                        if(townOrigin)wz-=header.optInt("height",0);
                         float nx=(data.get(v+10)&255)/127.5f-1f, ny=(data.get(v+11)&255)/127.5f-1f, nz=(data.get(v+12)&255)/127.5f-1f;
                         float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
-                        vertices[out++]=wx; vertices[out++]=py*scale+(float)yOffset; vertices[out++]=wz;
+                        vertices[out++]=wx; vertices[out++]=py*scale+yOffset; vertices[out++]=wz;
                         vertices[out++]=nx; vertices[out++]=ny; vertices[out++]=nz;
                         vertices[out++]=Math.min(1f,r*r); vertices[out++]=Math.min(1f,g*g); vertices[out++]=Math.min(1f,b*b);
                     }
+                    meshes.add(new Mesh(vertices));
+                    remaining-=drawCount;
+                    selected++;
                 }
-                if(out!=vertices.length)throw new IllegalStateException("Region geometry decode mismatch");
-                meshes.add(new Mesh(vertices));
-                setStatus("Enhanced 3D field · " + (townOrigin ? "town origin via route mesh" : "map " + stem) + " · live player tracking");
+                if(meshes.isEmpty() && !order.isEmpty()) {
+                    JSONObject c=chunks.getJSONObject(order.get(0));
+                    int start=c.getInt("start"), count=c.getInt("count"), vertex=c.getInt("vertex");
+                    int vertexCount=(start-vertex)/20, drawCount=Math.min(count,600000);
+                    if(vertex<0||start<=vertex||(start-vertex)%20!=0||count<=0||count%3!=0||
+                            start>raw.length||count>(raw.length-start)/4||vertexCount<=0)
+                        throw new IllegalArgumentException("Invalid nearest region chunk");
+                    float tx=(float)c.getDouble("x"), tz=(float)c.getDouble("z"), scale=(float)c.getDouble("scale"), yaw=(float)c.getDouble("yaw");
+                    float yOffset=(float)c.optDouble("y",0), co=(float)Math.cos(yaw), si=(float)Math.sin(yaw);
+                    float[] vertices=new float[drawCount*9]; int out=0;
+                    for(int k=0;k<drawCount;k++) {
+                        int index=data.getInt(start+k*4); if(index<0||index>=vertexCount)throw new IllegalArgumentException("Invalid region triangle index");
+                        int v=vertex+index*20;
+                        float x=data.getShort(v)/768f, py=data.getShort(v+2)/768f, z=data.getShort(v+4)/768f;
+                        float wx=(x*co-z*si)*scale+tx, wz=(x*si+z*co)*scale+tz;
+                        if(townOrigin)wz-=header.optInt("height",0);
+                        float nx=(data.get(v+10)&255)/127.5f-1f, ny=(data.get(v+11)&255)/127.5f-1f, nz=(data.get(v+12)&255)/127.5f-1f;
+                        float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
+                        vertices[out++]=wx; vertices[out++]=py*scale+yOffset; vertices[out++]=wz;
+                        vertices[out++]=nx; vertices[out++]=ny; vertices[out++]=nz;
+                        vertices[out++]=Math.min(1f,r*r); vertices[out++]=Math.min(1f,g*g); vertices[out++]=Math.min(1f,b*b);
+                    }
+                    meshes.add(new Mesh(vertices)); selected=1;
+                }
+                setStatus("Enhanced 3D field · " + (townOrigin ? "town origin" : "map " + stem) +
+                        " · " + selected + "/" + chunks.length() + " nearby chunks · live player tracking");
             } catch (Exception error) {
                 setStatus("3D map unavailable: " + (error.getMessage()==null?error.getClass().getSimpleName():error.getMessage()));
             }

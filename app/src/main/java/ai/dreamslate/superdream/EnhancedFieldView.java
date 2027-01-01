@@ -208,7 +208,7 @@ final class EnhancedFieldView extends FrameLayout {
                         int v=vertex+index*20;
                         float x=data.getShort(v)/768f, py=data.getShort(v+2)/768f, z=data.getShort(v+4)/768f;
                         float wx=(x*co-z*si)*scale+tx, wz=(x*si+z*co)*scale+tz;
-                        float nx=(data.get(v+12)&255)/127.5f-1f, ny=(data.get(v+10)&255)/127.5f-1f, nz=(data.get(v+11)&255)/127.5f-1f;
+                        float nx=(data.get(v+10)&255)/127.5f-1f, ny=(data.get(v+11)&255)/127.5f-1f, nz=(data.get(v+12)&255)/127.5f-1f;
                         float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
                         vertices[out++]=wx; vertices[out++]=py*scale+(float)yOffset; vertices[out++]=wz;
                         vertices[out++]=nx; vertices[out++]=ny; vertices[out++]=nz;

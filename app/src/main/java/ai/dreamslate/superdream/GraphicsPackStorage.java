@@ -14,9 +14,15 @@ final class GraphicsPackStorage {
     private static final String PREFIX = "Superdream-Emerald-";
 
     static DocumentFile findRoot(Context context, String revision) throws IOException {
+        String direct = context.getSharedPreferences("graphics", Context.MODE_PRIVATE)
+                .getString("asset_root_uri", null);
+        if (direct != null) {
+            DocumentFile selected = DocumentFile.fromTreeUri(context, Uri.parse(direct));
+            if (isValidRoot(selected)) return selected;
+        }
         String saved = context.getSharedPreferences("graphics", Context.MODE_PRIVATE)
                 .getString("folder_uri", null);
-        if (saved == null) throw new IOException("Choose the graphics save folder first.");
+        if (saved == null) throw new IOException("Select an extracted Emerald graphics folder first.");
         DocumentFile tree = DocumentFile.fromTreeUri(context, Uri.parse(saved));
         if (tree == null || !tree.isDirectory()) throw new IOException("The graphics folder is unavailable.");
         for (DocumentFile child : tree.listFiles()) {
@@ -24,7 +30,21 @@ final class GraphicsPackStorage {
             if (child.isDirectory() && name != null && name.startsWith(PREFIX + revision + "-")
                     && child.findFile(".superdream-installed") != null) return child;
         }
-        throw new IOException("Emerald graphics are not extracted in the selected folder.");
+        throw new IOException("Emerald graphics are not extracted in the selected folder. Use Import Extracted Assets to select the extracted pack folder.");
+    }
+
+    static boolean isValidRoot(DocumentFile root) {
+        if (root == null || !root.isDirectory() || root.findFile(".superdream-installed") == null) return false;
+        DocumentFile regions = root.findFile("regions");
+        if (regions == null || !regions.isDirectory()) return false;
+        for (DocumentFile file : regions.listFiles()) {
+            String name = file.getName();
+            if (file.isFile() && name != null && name.matches("[0-9]+\\.[0-9]+\\.json")) {
+                String binary = name.substring(0, name.length() - 5) + ".bin";
+                if (regions.findFile(binary) != null) return true;
+            }
+        }
+        return false;
     }
 
     static InputStream open(Context context, String revision, String relativePath) throws IOException {

@@ -33,6 +33,12 @@ recordings/
 *.mov
 *.wav
 
+# Android and Gradle build outputs
+.gradle/
+**/build/
+local.properties
+*.iml
+
 # Credentials, signing and build products
 .env
 .env.*

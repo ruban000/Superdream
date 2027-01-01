@@ -23,11 +23,11 @@ final class GraphicsPackInstaller {
    File target=new File(root,p.revision+"-"+p.generation);if(target.exists())delete(target);if(!content.renameTo(target))throw new IOException("Could not activate graphics pack");return target;
   }catch(Exception e){throw e;}finally{delete(stage);}
  }
- private static void download(GraphicsPackCatalog.Part p,File f,long offset,long total,ProgressListener listener)throws Exception{
+ private static void download(GraphicsPackCatalog.Part p,File f,long offset,long grandTotal,ProgressListener listener)throws Exception{
   URL u=new URL(p.url);for(int k=0;k<5;k++){HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(20000);c.setReadTimeout(120000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept-Encoding","identity");int s=c.getResponseCode();
    if(s>=300&&s<400){String l=c.getHeaderField("Location");c.disconnect();if(l==null||k==4)throw new IOException("Redirect limit");URL n=new URL(u,l);String h=n.getHost().toLowerCase(Locale.ROOT);if(!n.getProtocol().equals("https")||!(h.equals("github.com")||h.equals("release-assets.githubusercontent.com")||h.equals("objects.githubusercontent.com")))throw new SecurityException("Untrusted part redirect");u=n;continue;}
    if(s!=200){c.disconnect();throw new IOException("Pack part HTTP "+s);}MessageDigest d=MessageDigest.getInstance("SHA-256");long total=0;
-   try(InputStream in=c.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(f))){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>p.bytes)throw new IOException("Part too large");d.update(b,0,n);out.write(b,0,n);if(listener!=null)listener.onProgress(offset+total, offset+p.bytes, "Downloading graphics pack…");}}finally{c.disconnect();}
+   try(InputStream in=c.getInputStream();OutputStream out=new BufferedOutputStream(new FileOutputStream(f))){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>p.bytes)throw new IOException("Part too large");d.update(b,0,n);out.write(b,0,n);if(listener!=null)listener.onProgress(offset+total, grandTotal, "Downloading graphics pack…");}}finally{c.disconnect();}
    if(total!=p.bytes||!GraphicsPackCatalog.hex(d.digest()).equals(p.sha256))throw new SecurityException("Part checksum mismatch");return;}throw new IOException("Part unavailable");
  }
  private static void copy(File f,OutputStream o,MessageDigest d,long expected)throws Exception{try(InputStream i=new FileInputStream(f)){byte[] b=new byte[65536];int n;long total=0;while((n=i.read(b))!=-1){total+=n;if(total>expected)throw new IOException("Part length mismatch");o.write(b,0,n);d.update(b,0,n);}if(total!=expected)throw new IOException("Part length mismatch");}}

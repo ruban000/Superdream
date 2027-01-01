@@ -83,35 +83,146 @@ public final class MainActivity extends Activity {
                 : View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    private GradientDrawable panel(int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(radiusDp)); return d;
+    }
+
+    private File[] findGames() {
+        File[] games = gamesDir().listFiles((dir, name) -> {
+            String n = name.toLowerCase(java.util.Locale.ROOT);
+            return n.endsWith(".gba") || n.endsWith(".gbc") || n.endsWith(".gb");
+        });
+        if (games == null) return new File[0];
+        Arrays.sort(games, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        return games;
+    }
+
+    private String readableSize(long bytes) {
+        if (bytes >= 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+        return String.format(java.util.Locale.ROOT, "%.0f KB", bytes / 1024.0);
+    }
+
     private void showLibrary() {
         playing = false;
         setGameplaySystemUi(false);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(24, 32, 24, 24); root.setBackgroundColor(Color.rgb(15, 12, 28));
-        TextView heading = text("superdream", 30); heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        root.addView(heading, new LinearLayout.LayoutParams(-1, 72));
-        root.addView(text("Game Boy · Game Boy Color · Game Boy Advance", 14),
-                new LinearLayout.LayoutParams(-1, 42));
-        Button add = button("＋  Import a game"); add.setOnClickListener(v -> pickRom());
-        root.addView(add, new LinearLayout.LayoutParams(-1, 58));
         ScrollView scroll = new ScrollView(this);
-        LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
-        File[] games = gamesDir().listFiles((dir, name) -> {
-            String n = name.toLowerCase(); return n.endsWith(".gba") || n.endsWith(".gbc") || n.endsWith(".gb");
-        });
-        if (games != null) {
-            Arrays.sort(games, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        scroll.setFillViewport(true);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(22), dp(28), dp(22), dp(28));
+        root.setBackgroundColor(Color.rgb(15, 12, 28));
+
+        TextView eyebrow = text("ANDROID EDITION", 11);
+        eyebrow.setTextColor(Color.rgb(174, 157, 218));
+        eyebrow.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        root.addView(eyebrow, new LinearLayout.LayoutParams(-1, dp(24)));
+
+        TextView heading = text("superdream", 34);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        root.addView(heading, new LinearLayout.LayoutParams(-1, dp(52)));
+        TextView subtitle = text("Your handheld games, in one place.", 14);
+        subtitle.setTextColor(Color.rgb(183, 177, 199));
+        root.addView(subtitle, new LinearLayout.LayoutParams(-1, dp(30)));
+
+        View gap = new View(this);
+        root.addView(gap, new LinearLayout.LayoutParams(1, dp(22)));
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
+        hero.setBackground(panel(Color.rgb(42, 31, 66), 20));
+        TextView heroTitle = text("Ready to play?", 21);
+        heroTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        hero.addView(heroTitle, new LinearLayout.LayoutParams(-1, dp(34)));
+        TextView heroBody = text("Import a Game Boy, Game Boy Color or Game Boy Advance ROM to add it to your library.", 13);
+        heroBody.setTextColor(Color.rgb(211, 202, 230));
+        hero.addView(heroBody, new LinearLayout.LayoutParams(-1, dp(54)));
+        Button add = button("+   IMPORT GAME");
+        add.setTextSize(14);
+        add.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        add.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(125, 83, 190)));
+        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, dp(50));
+        addParams.topMargin = dp(12);
+        hero.addView(add, addParams);
+        add.setOnClickListener(v -> pickRom());
+        root.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+
+        File[] games = findGames();
+        LinearLayout section = new LinearLayout(this);
+        section.setGravity(Gravity.CENTER_VERTICAL);
+        TextView libraryTitle = text("YOUR LIBRARY", 12);
+        libraryTitle.setTextColor(Color.rgb(174, 157, 218));
+        libraryTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        section.addView(libraryTitle, new LinearLayout.LayoutParams(0, dp(58), 1));
+        TextView count = text(games.length + (games.length == 1 ? " GAME" : " GAMES"), 11);
+        count.setTextColor(Color.rgb(183, 177, 199));
+        count.setGravity(Gravity.CENTER);
+        count.setPadding(dp(12), dp(6), dp(12), dp(6));
+        count.setBackground(panel(Color.rgb(35, 30, 49), 14));
+        section.addView(count);
+        LinearLayout.LayoutParams sectionParams = new LinearLayout.LayoutParams(-1, dp(58));
+        sectionParams.topMargin = dp(16);
+        root.addView(section, sectionParams);
+
+        if (games.length == 0) {
+            LinearLayout empty = new LinearLayout(this);
+            empty.setOrientation(LinearLayout.VERTICAL);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(18), dp(24), dp(18), dp(24));
+            empty.setBackground(panel(Color.rgb(27, 24, 39), 16));
+            TextView emptyTitle = text("No games yet", 18);
+            emptyTitle.setGravity(Gravity.CENTER);
+            emptyTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            empty.addView(emptyTitle, new LinearLayout.LayoutParams(-1, dp(34)));
+            TextView emptyBody = text("Your imported games will appear here.", 13);
+            emptyBody.setTextColor(Color.rgb(164, 158, 180));
+            emptyBody.setGravity(Gravity.CENTER);
+            empty.addView(emptyBody, new LinearLayout.LayoutParams(-1, dp(32)));
+            root.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        } else {
             for (File game : games) {
-                Button item = button(game.getName()); item.setOnClickListener(v -> launch(game));
-                list.addView(item, new LinearLayout.LayoutParams(-1, 58));
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(14), dp(8), dp(12), dp(8));
+                row.setBackground(panel(Color.rgb(27, 24, 39), 15));
+                TextView icon = text("G", 19);
+                icon.setTextColor(Color.rgb(218, 196, 255));
+                icon.setGravity(Gravity.CENTER);
+                icon.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                icon.setBackground(panel(Color.rgb(57, 43, 83), 12));
+                row.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                info.setPadding(dp(12), 0, dp(6), 0);
+                TextView name = text(game.getName(), 14);
+                name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                info.addView(name, new LinearLayout.LayoutParams(-1, dp(25)));
+                String fileName = game.getName();
+                String ext = fileName.substring(fileName.lastIndexOf('.') + 1).toUpperCase(java.util.Locale.ROOT);
+                TextView detail = text(ext + "  ·  " + readableSize(game.length()), 11);
+                detail.setTextColor(Color.rgb(164, 158, 180));
+                info.addView(detail, new LinearLayout.LayoutParams(-1, dp(20)));
+                row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView play = text("PLAY  ›", 11);
+                play.setTextColor(Color.rgb(205, 177, 255));
+                play.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                row.addView(play);
+                row.setOnClickListener(v -> launch(game));
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(68));
+                rowParams.bottomMargin = dp(10);
+                root.addView(row, rowParams);
             }
         }
-        if (games == null || games.length == 0) {
-            TextView empty = text("Your library is empty. Import a legally obtained ROM to begin.", 15);
-            empty.setPadding(12, 36, 12, 36); list.addView(empty);
-        }
-        scroll.addView(list); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
+
+        TextView footer = text("SUPERDREAM  •  ANDROID", 10);
+        footer.setTextColor(Color.rgb(105, 99, 124));
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(48));
+        footerParams.topMargin = dp(12);
+        root.addView(footer, footerParams);
+        scroll.addView(root);
+        setContentView(scroll);
     }
 
     private void pickRom() {

@@ -571,9 +571,9 @@ public final class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER);
         top.addView(pad("▲", UP), padParams(32)); directions.addView(top);
         LinearLayout middle = new LinearLayout(this); middle.setGravity(Gravity.CENTER);
-        middle.addView(pad("◀", LEFT), padParams(42));
-        middle.addView(pad("▼", DOWN), padParams(42));
-        middle.addView(pad("▶", RIGHT), padParams(42)); directions.addView(middle);
+        middle.addView(pad("◀", LEFT), padParams(32));
+        middle.addView(pad("▼", DOWN), padParams(32));
+        middle.addView(pad("▶", RIGHT), padParams(32)); directions.addView(middle);
         side.addView(directions, new LinearLayout.LayoutParams(-1, dp(76)));
 
         LinearLayout action = new LinearLayout(this); action.setGravity(Gravity.CENTER);
@@ -584,7 +584,7 @@ public final class MainActivity extends Activity {
         bottom.addView(pad("SELECT", SELECT), padParams(42));
         bottom.addView(pad("START", START), padParams(42));
         bottom.addView(pad("L", L), padParams(42)); bottom.addView(pad("R", R), padParams(42));
-        side.addView(bottom, new LinearLayout.LayoutParams(-1, dp(54)));
+        side.addView(bottom, new LinearLayout.LayoutParams(-1, dp(38)));
         Button back = button("LIBRARY");
         back.setOnClickListener(v -> stopGame());
         side.addView(back, new LinearLayout.LayoutParams(-1, dp(40)));

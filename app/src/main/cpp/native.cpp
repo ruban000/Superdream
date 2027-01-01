@@ -123,6 +123,85 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldField(JNIEnv *env, j
     return JNI_TRUE;
 }
 
+
+// Read the live English Emerald field printer for the Android HD dialogue HUD.
+// This is read-only: the emulated game remains the owner of text timing and input.
+extern "C" JNIEXPORT jstring JNICALL
+Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldDialogue(JNIEnv *env, jclass) {
+    std::lock_guard<std::mutex> lock(coreMutex);
+    const GameReadPort *r = gameReadFrame();
+    if (!r || !r->advanced || r->crc32 != 0x1f1c08fb) return nullptr;
+    auto byte = [&](unsigned a) { return r->byte(a); };
+    auto half = [&](unsigned a) { return r->half(a); };
+    auto word = [&](unsigned a) { return r->word(a); };
+    // Match Emerald's field callback, visible message frame and text printer.
+    if (word(0x030022c4) != 0x08085e5d || !byte(0x03000f2c) ||
+        ((half(0x04000000) & 0x180) != 0x100) || half(0x04000008) != 0x1f08)
+        return nullptr;
+    if (word(0x0600f80e) != 0xf203f201 ||
+        word(0x0600f80e + 68) != 0xf195f194 ||
+        word(0x0600f80e + 5*64) != 0xfa03fa01) return nullptr;
+    const unsigned begin=0x02021fc4, printer=0x020201b0, cursor=word(printer);
+    if (cursor < begin || cursor > begin+1000 || byte(printer+4)!=0 ||
+        byte(printer+5)!=1 || byte(printer+28)>6) return nullptr;
+    const bool active=byte(printer+27)==1;
+    if (!active && byte(cursor-1)!=0xff) return nullptr;
+
+    std::string out;
+    out.reserve(160);
+    auto glyph=[&](unsigned c)->const char* {
+        static const char* upper[]={"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"};
+        static const char* lower[]={"a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"};
+        static const char* digits[]={"0","1","2","3","4","5","6","7","8","9"};
+        if(c>=187&&c<=212)return upper[c-187];
+        if(c>=213&&c<=238)return lower[c-213];
+        if(c>=161&&c<=170)return digits[c-161];
+        switch(c){
+            case 0:return " "; case 0x06:return "É"; case 0x1b:return "é";
+            case 0x2d:return "&"; case 0x2e:return "+"; case 0x35:return "=";
+            case 0x36:return ";"; case 0x51:return "¿"; case 0x52:return "¡";
+            case 0x53:return "PK"; case 0x54:return "MN"; case 0x5b:return "%";
+            case 0x5c:return "("; case 0x5d:return ")"; case 0x68:return "â";
+            case 0x6f:return "í"; case 0x79:return "↑"; case 0x7a:return "↓";
+            case 0x7b:return "←"; case 0x7c:return "→"; case 0xab:return "!";
+            case 0xac:return "?"; case 0xad:return "."; case 0xae:return "-";
+            case 0xaf:return "·"; case 0xb0:return "…"; case 0xb1:return "“";
+            case 0xb2:return "”"; case 0xb3:return "‘"; case 0xb4:return "’";
+            case 0xb5:return "♂"; case 0xb6:return "♀"; case 0xb7:return "₽";
+            case 0xb8:return ","; case 0xb9:return "×"; case 0xba:return "/";
+            case 0xef:return "▶"; case 0xf0:return ":"; case 0xf1:return "Ä";
+            case 0xf2:return "Ö"; case 0xf3:return "Ü"; case 0xf4:return "ä";
+            case 0xf5:return "ö"; case 0xf6:return "ü"; default:return nullptr;
+        }
+    };
+    for(unsigned p=begin;p<cursor;){
+        unsigned c=byte(p++);
+        if(c==0xff) break;
+        if(c==0xfb) continue;
+        if(c==0xfa){ if(out.find('\n')==std::string::npos)return nullptr; out.erase(0,out.find('\n')+1); out.push_back('\n'); continue; }
+        if(c==0xfe){ if(out.find('\n')!=std::string::npos)return nullptr; out.push_back('\n'); continue; }
+        if(c==0xfc){
+            if(p>=cursor)return nullptr;
+            unsigned control=byte(p++), skip=0;
+            switch(control){
+                case 1:case 2:case 3:case 5:case 8:skip=1;break;
+                case 4:skip=3;break;
+                case 9:case 10:case 23:case 24:skip=0;break;
+                case 11:case 16:skip=2;break;
+                default:return nullptr;
+            }
+            if(p+skip>cursor)return nullptr;
+            p+=skip;continue;
+        }
+        const char *g=glyph(c);
+        if(!g)return nullptr;
+        out+=g;
+        if(out.size()>380)return nullptr;
+    }
+    if(out.empty())return nullptr;
+    return env->NewStringUTF(out.c_str());
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_ai_dreamslate_superdream_MainActivity_nativeWidth(JNIEnv *, jclass) {
     std::lock_guard<std::mutex> lock(coreMutex); return gameWidth();

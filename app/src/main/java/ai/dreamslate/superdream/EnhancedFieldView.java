@@ -1,0 +1,250 @@
+package ai.dreamslate.superdream;
+
+import android.content.Context;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+final class EnhancedFieldView extends FrameLayout {
+    private final FieldRenderer renderer;
+
+    EnhancedFieldView(Context context) {
+        super(context);
+        setBackgroundColor(0xff11101c);
+        GLSurfaceView surface = new GLSurfaceView(context);
+        surface.setEGLContextClientVersion(2);
+        renderer = new FieldRenderer(context, this);
+        surface.setRenderer(renderer);
+        surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        addView(surface, new LayoutParams(-1, -1));
+        TextView status = new TextView(context);
+        status.setText("ENHANCED FIELD · loading live Emerald scene");
+        status.setTextColor(0xffffffff);
+        status.setTextSize(12);
+        status.setGravity(Gravity.CENTER);
+        status.setBackgroundColor(0x99130f22);
+        LayoutParams p = new LayoutParams(-1, dp(38), Gravity.TOP);
+        addView(status, p);
+        renderer.status = status;
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    void resume() { renderer.active = true; }
+    void pause() { renderer.active = false; }
+
+    private static final class Mesh {
+        final FloatBuffer data;
+        final int count;
+        Mesh(float[] values) {
+            data = ByteBuffer.allocateDirect(values.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            data.put(values).position(0);
+            count = values.length / 9;
+        }
+    }
+
+    private static final class FieldRenderer implements GLSurfaceView.Renderer {
+        private static final int SNAPSHOT_SIZE = 8 + 16 * 8;
+        private final Context context;
+        private final EnhancedFieldView owner;
+        private final int[] snapshot = new int[SNAPSHOT_SIZE];
+        private final float[] projection = new float[16], view = new float[16], vp = new float[16];
+        private final float[] identity = new float[16];
+        private int program, position, normal, color, mvp, loadedMap = Integer.MIN_VALUE;
+        private List<Mesh> meshes = new ArrayList<>();
+        private volatile boolean active = true;
+        private TextView status;
+
+        FieldRenderer(Context context, EnhancedFieldView owner) {
+            this.context = context.getApplicationContext();
+            this.owner = owner;
+            Matrix.setIdentityM(identity, 0);
+        }
+
+        @Override public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10 gl,
+                                                javax.microedition.khronos.egl.EGLConfig config) {
+            String vertex =
+                    "uniform mat4 uMvp; attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;" +
+                    "varying vec3 vColor; varying float vLight;" +
+                    "void main(){gl_Position=uMvp*vec4(aPosition,1.0);vColor=aColor;" +
+                    "vLight=0.38+0.62*max(dot(normalize(aNormal),normalize(vec3(-0.35,0.85,0.4))),0.0);}";
+            String fragment =
+                    "precision mediump float; varying vec3 vColor; varying float vLight;" +
+                    "void main(){gl_FragColor=vec4(vColor*vLight,1.0);}";
+            program = link(vertex, fragment);
+            position = GLES20.glGetAttribLocation(program, "aPosition");
+            normal = GLES20.glGetAttribLocation(program, "aNormal");
+            color = GLES20.glGetAttribLocation(program, "aColor");
+            mvp = GLES20.glGetUniformLocation(program, "uMvp");
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            GLES20.glClearColor(0.055f, 0.05f, 0.09f, 1f);
+        }
+
+        @Override public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl, int width, int height) {
+            GLES20.glViewport(0, 0, width, height);
+            float aspect = Math.max(0.5f, width / (float)Math.max(1, height));
+            Matrix.perspectiveM(projection, 0, 48f, aspect, 0.1f, 180f);
+        }
+
+        @Override public void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+            if (!active || program == 0) return;
+            if (!MainActivity.nativeReadEmeraldField(snapshot) || snapshot[0] != 0x5344454d) {
+                setStatus("Enhanced view is waiting for a supported Emerald field map");
+                return;
+            }
+            int map = snapshot[3];
+            if (map <= 0) {
+                setStatus("Enter an outdoor Emerald map to load its 3D scene");
+                return;
+            }
+            if (map != loadedMap) loadMap(map);
+            if (meshes.isEmpty()) return;
+
+            float px = 10f, pz = 10f;
+            int actors = Math.min(16, Math.max(0, snapshot[7] >>> 16));
+            for (int i = 0; i < actors; i++) {
+                int b = 8 + i * 8;
+                if (snapshot[b] == 255) { px = snapshot[b + 1]; pz = snapshot[b + 2]; break; }
+            }
+            Matrix.setLookAtM(view, 0, px + 8.5f, 13.5f, pz + 10.5f, px, 0f, pz, 0f, 1f, 0f);
+            Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
+            GLES20.glUseProgram(program);
+            GLES20.glUniformMatrix4fv(mvp, 1, false, vp, 0);
+            for (Mesh mesh : meshes) {
+                FloatBuffer data = mesh.data;
+                data.position(0);
+                GLES20.glEnableVertexAttribArray(position);
+                GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 36, data);
+                data.position(3);
+                GLES20.glEnableVertexAttribArray(normal);
+                GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 36, data);
+                data.position(6);
+                GLES20.glEnableVertexAttribArray(color);
+                GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, data);
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.count);
+            }
+            drawHero(px, pz, vp);
+            GLES20.glDisableVertexAttribArray(position);
+            GLES20.glDisableVertexAttribArray(normal);
+            GLES20.glDisableVertexAttribArray(color);
+        }
+
+        private void drawHero(float x, float z, float[] matrix) {
+            // A temporary animated-position marker until the licensed trainer GLB is bound.
+            float[] cube = {
+                -0.22f,0,-0.22f, 0,1,0, 1,0.78f,0.3f,  0.22f,0,-0.22f, 0,1,0, 1,0.78f,0.3f,  0,0.9f,0, 0,1,0, 1,0.78f,0.3f,
+                -0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f,
+                -0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f, -0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f
+            };
+            FloatBuffer b = ByteBuffer.allocateDirect(cube.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            b.put(cube).position(0);
+            float[] model = new float[16], m = new float[16];
+            Matrix.setIdentityM(model,0);
+            Matrix.translateM(model,0,x,0.04f,z);
+            Matrix.scaleM(model,0,1f,1f,1f);
+            Matrix.multiplyMM(m,0,matrix,0,model,0);
+            GLES20.glUniformMatrix4fv(mvp,1,false,m,0);
+            b.position(0); GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(position);
+            b.position(3); GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(normal);
+            b.position(6); GLES20.glVertexAttribPointer(color,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(color);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,cube.length/9);
+            GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);
+        }
+
+        private void loadMap(int id) {
+            loadedMap = id;
+            meshes = new ArrayList<>();
+            try {
+                String stem = (id & 255) + "." + (id >>> 8);
+                JSONObject header;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM, "regions/" + stem + ".json")) {
+                    header = new JSONObject(new String(readAll(in), java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int bytes = header.getInt("bytes");
+                if (bytes < 1 || bytes > 134217728) throw new IllegalArgumentException("Invalid region mesh size");
+                byte[] raw;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM, "regions/" + stem + ".bin")) {
+                    raw = readAll(in);
+                }
+                if (raw.length != bytes) throw new IllegalArgumentException("Region mesh size does not match its signed metadata");
+                JSONArray chunks = header.getJSONArray("chunks");
+                long indices = 0;
+                for (int i=0;i<chunks.length();i++) indices += chunks.getJSONObject(i).getInt("count");
+                if (indices <= 0 || indices > 900000) throw new IllegalArgumentException("Region is too large for this device");
+                float[] vertices = new float[(int)indices * 9];
+                ByteBuffer data = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                int out = 0;
+                for (int i=0;i<chunks.length();i++) {
+                    JSONObject c = chunks.getJSONObject(i);
+                    int start=c.getInt("start"), count=c.getInt("count"), vertex=c.getInt("vertex");
+                    float tx=(float)c.getDouble("x"), tz=(float)c.getDouble("z");
+                    float scale=(float)c.getDouble("scale"), yaw=(float)c.getDouble("yaw");
+                    float yOffset=c.optDouble("y",0);
+                    int vertexCount=(start-vertex)/20;
+                    if(vertex<0||start<=vertex||(start-vertex)%20!=0||count<=0||count%3!=0||
+                            start>raw.length||count>(raw.length-start)/4||vertexCount<=0)
+                        throw new IllegalArgumentException("Invalid region chunk bounds");
+                    float co=(float)Math.cos(yaw), si=(float)Math.sin(yaw);
+                    for(int k=0;k<count;k++) {
+                        int index=data.getInt(start+k*4);
+                        if(index<0||index>=vertexCount)throw new IllegalArgumentException("Invalid region triangle index");
+                        int v=vertex+index*20;
+                        float x=data.getShort(v)/768f, py=data.getShort(v+2)/768f, z=data.getShort(v+4)/768f;
+                        float wx=(x*co-z*si)*scale+tx, wz=(x*si+z*co)*scale+tz;
+                        float nx=(data.get(v+9)&255)/127.5f-1f, ny=(data.get(v+10)&255)/127.5f-1f, nz=(data.get(v+11)&255)/127.5f-1f;
+                        float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
+                        vertices[out++]=wx; vertices[out++]=py*scale+(float)yOffset; vertices[out++]=wz;
+                        vertices[out++]=nx; vertices[out++]=ny; vertices[out++]=nz;
+                        vertices[out++]=Math.min(1f,r*r); vertices[out++]=Math.min(1f,g*g); vertices[out++]=Math.min(1f,b*b);
+                    }
+                }
+                if(out!=vertices.length)throw new IllegalStateException("Region geometry decode mismatch");
+                meshes.add(new Mesh(vertices));
+                setStatus("Enhanced 3D field · map " + stem + " · live player tracking");
+            } catch (Exception error) {
+                setStatus("3D map unavailable: " + (error.getMessage()==null?error.getClass().getSimpleName():error.getMessage()));
+            }
+        }
+
+        private void setStatus(String value) {
+            TextView label=status;
+            if(label!=null && !value.contentEquals(label.getText())) owner.post(() -> { if(status!=null)status.setText(value); });
+        }
+
+        private static byte[] readAll(InputStream input) throws Exception {
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            byte[] buffer=new byte[65536]; int n;
+            while((n=input.read(buffer))!=-1) { if(out.size()+n>160*1024*1024)throw new IllegalArgumentException("Graphics file is too large"); out.write(buffer,0,n); }
+            return out.toByteArray();
+        }
+
+        private static int link(String vertex, String fragment) {
+            int vs=shader(GLES20.GL_VERTEX_SHADER,vertex), fs=shader(GLES20.GL_FRAGMENT_SHADER,fragment);
+            int p=GLES20.glCreateProgram(); GLES20.glAttachShader(p,vs); GLES20.glAttachShader(p,fs); GLES20.glLinkProgram(p);
+            int[] status=new int[1]; GLES20.glGetProgramiv(p,GLES20.GL_LINK_STATUS,status,0);
+            if(status[0]==0)throw new IllegalStateException("Enhanced field shader link failed: "+GLES20.glGetProgramInfoLog(p));
+            GLES20.glDeleteShader(vs); GLES20.glDeleteShader(fs); return p;
+        }
+        private static int shader(int type,String source) {
+            int s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,source); GLES20.glCompileShader(s);
+            int[] ok=new int[1]; GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,ok,0);
+            if(ok[0]==0)throw new IllegalStateException("Enhanced field shader compile failed: "+GLES20.glGetShaderInfoLog(s));
+            return s;
+        }
+    }
+}

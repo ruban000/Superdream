@@ -24,7 +24,6 @@ Java_ai_dreamslate_superdream_MainActivity_nativeBoot(JNIEnv *env, jclass, jstri
     const auto romPath = toString(env, rom);
     const auto savePath = toString(env, save);
     const int stateSize = gameBoot(romPath.c_str(), savePath.c_str());
-    framePixels.clear();
     return stateSize > 0 ? 1 : 0;
 }
 

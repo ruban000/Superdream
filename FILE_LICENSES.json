@@ -5299,7 +5299,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "ec298b71286666ed23edfe79df321cd2de53ad396775483df592e6214722a8a6",
+      "sha256": "f2d571f3f718c60eb3dca11af09bf2609a996c3cfee4e49570f2e113be3432ae",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {

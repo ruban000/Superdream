@@ -23,7 +23,7 @@ class Store(unittest.TestCase):
         cls.probe = Path(cls.work.name)/'check'
         subprocess.run(['swiftc','-module-cache-path',cls.probe.parent/'modules',
                         IOS/'Console/InstalledContent.swift',IOS/'Console/ContentStore.swift',
-                        IOS/'Tests/ContentStoreProbe.swift','-o',cls.probe],check=True)
+                        IOS/'Console/PackDownload.swift',IOS/'Tests/ContentStoreProbe.swift','-o',cls.probe],check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -67,6 +67,12 @@ class Store(unittest.TestCase):
 
     def root(self):
         return self.store/'generations'/json.loads(self.active.read_bytes())['generation']
+
+    def test_download_rewinds_after_partial_response_and_service_outage(self):
+        archive = self.make("network", {"model/body.bin": b"body"}, rights={
+            "license": "MIT", "attribution": "Test", "scope": "Fixture", "source": "https://example.org/base"})
+        self.drive("retry", archive, sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual((self.root() / "model/body.bin").read_bytes(), b"body")
 
     def test_same_size_base_edit_invalidates_the_composition_cache(self):
         self.drive("install", self.base)

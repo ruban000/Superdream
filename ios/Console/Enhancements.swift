@@ -691,7 +691,10 @@ struct Enhancements: View {
     transferred = 0
     action = next
     operation = Task {
+      let keepAwake = next.transfer != nil && !UIApplication.shared.isIdleTimerDisabled
+      if keepAwake { UIApplication.shared.isIdleTimerDisabled = true }
       defer {
+        if keepAwake { UIApplication.shared.isIdleTimerDisabled = false }
         action = nil
         operation = nil
         stopping = false

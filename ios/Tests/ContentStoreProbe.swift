@@ -1,15 +1,37 @@
 import Foundation
 
-/// Host executable exercising the exact two installer files compiled into superdream.
+// One probe process per test. Requests are sequential.
+private final class InterruptedDownload: URLProtocol {
+  static var archive = Data()
+  static var attempts = 0
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+  override func startLoading() {
+    Self.attempts += 1
+    let status = Self.attempts == 2 ? 503 : 200
+    let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    if Self.attempts == 1 {
+      client?.urlProtocol(self, didLoad: Self.archive.prefix(16))
+      client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+    } else {
+      if status == 200 { client?.urlProtocol(self, didLoad: Self.archive) }
+      client?.urlProtocolDidFinishLoading(self)
+    }
+  }
+}
+
+
 @main enum ContentStoreProbe {
   static func main() async {
-    do { try run() } catch {
+    do { try await run() } catch {
       FileHandle.standardError.write(Data("Installation failed: \(error)\n".utf8))
       exit(1)
     }
   }
 
-  static func run() throws {
+  static func run() async throws {
     let args = Array(CommandLine.arguments.dropFirst())
     let store = ContentStore(storage: URL(fileURLWithPath: args[0], isDirectory: true))
     let revision = args[1]
@@ -32,6 +54,13 @@ import Foundation
       }
     }
     switch mode {
+    case "retry":
+      InterruptedDownload.archive = try Data(contentsOf: URL(fileURLWithPath: args[3]))
+      let pack = PackDownload(url: "https://example.org/base", sha256: args[4],
+                              bytes: Int64(InterruptedDownload.archive.count))
+      _ = try await pack.install(in: store, for: revision, directory: FileManager.default.temporaryDirectory,
+                                 protocolClass: InterruptedDownload.self, validate: validate)
+      precondition(InterruptedDownload.attempts == 3)
     case "changedBase":
       let input = URL(fileURLWithPath: args[3], isDirectory: true)
       let output = URL(fileURLWithPath: args[5])

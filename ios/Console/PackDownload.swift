@@ -309,13 +309,29 @@ public struct PackDownload: Sendable {
           }
           handle = try FileHandle(forWritingTo: file)
         }
-        let transfer = Transport(
-          output: handle, limit: part.bytes, github: github, automatic: automatic,
-          pin: github ? part.sha256 : nil
-        ) { [offset] received in
-          progress(offset + received)
+        // A v1 archive shares a handle across parts. A v2 part starts at zero.
+        let start = try handle.offset()
+        for attempt in 0...3 {
+          try Task.checkCancellation()
+          let transfer = Transport(
+            output: handle, limit: part.bytes, github: github, automatic: automatic,
+            pin: github ? part.sha256 : nil
+          ) { [offset] received in
+            progress(offset + received)
+          }
+          do {
+            try await transfer.download(endpoint, protocolClass: protocolClass)
+            break
+          } catch let error as URLError where attempt < 3 && [
+            .networkConnectionLost, .timedOut, .notConnectedToInternet,
+            .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .resourceUnavailable
+          ].contains(error.code) {
+            try Task.checkCancellation()
+            try handle.truncate(atOffset: start)
+            try handle.seek(toOffset: start)
+            try await Task.sleep(for: .seconds(1 << attempt))
+          }
         }
-        try await transfer.download(endpoint, protocolClass: protocolClass)
         if let incoming {
           try handle.close()
           try part.expand(file, write: incoming.append)
@@ -470,7 +486,9 @@ private final class Transport: NSObject, URLSessionDataDelegate, @unchecked Send
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask,
                   didReceive response: URLResponse,
                   completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-    if output == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
+    if let http = response as? HTTPURLResponse, (500...599).contains(http.statusCode) {
+      failure = URLError(.resourceUnavailable)
+    } else if output == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
       failure = PackCatalog.Failure.unavailable
     }
     guard !accepted, failure == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,

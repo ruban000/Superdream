@@ -174,7 +174,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "d3b737f565d550b2f796e6126f96a4ce2686e316421937130a3b8a58e9e89566",
+      "sha256": "280264115e758cfd948de51df2d411bc0cf890d893916bf337a617d9b39153d5",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1059,7 +1059,7 @@
     },
     "ios/Console/PackDownload.swift": {
       "license": "MIT",
-      "sha256": "b884b06120899584b6431447320af5d0d9292a55a34dc38931600b87b5bf23ad",
+      "sha256": "f42773e880ee45357337ec4905e4b7111195e72f2ee6c51829865e7a91cc8d40",
       "source": "ios/Console/PackDownload.swift"
     },
     "ios/Console/Package.swift": {
@@ -5379,12 +5379,12 @@
     },
     "ios/Tests/ContentStoreProbe.swift": {
       "license": "MIT",
-      "sha256": "792e283c334c339e95a72b16bf437afce388e14f9a63df96e3166900a7c9ebcd",
+      "sha256": "f3558eed40b095c270df25cca39cb73657229291902b17a2a14f9fffe5fcb0f3",
       "source": "ios/Tests/ContentStoreProbe.swift"
     },
     "ios/Tests/test_content_store.py": {
       "license": "MIT",
-      "sha256": "fa0ac37c58d987e332d40135e32d786dd288468f7f6eb052286508dd1ab0e4e9",
+      "sha256": "e41884fcf8d4874a3e30ee51b0c63369f1468378d2dd66278da8657ad59960e5",
       "source": "ios/Tests/test_content_store.py"
     },
     "ios/Tools/EMERALD-MODELS.md": {

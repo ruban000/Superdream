@@ -196,7 +196,7 @@ final class EnhancedFieldView extends FrameLayout {
                     int start=c.getInt("start"), count=c.getInt("count"), vertex=c.getInt("vertex");
                     float tx=(float)c.getDouble("x"), tz=(float)c.getDouble("z");
                     float scale=(float)c.getDouble("scale"), yaw=(float)c.getDouble("yaw");
-                    float yOffset=c.optDouble("y",0);
+                    float yOffset=(float)c.optDouble("y",0);
                     int vertexCount=(start-vertex)/20;
                     if(vertex<0||start<=vertex||(start-vertex)%20!=0||count<=0||count%3!=0||
                             start>raw.length||count>(raw.length-start)/4||vertexCount<=0)

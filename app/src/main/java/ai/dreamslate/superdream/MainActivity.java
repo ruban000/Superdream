@@ -31,7 +31,7 @@ import java.util.Comparator;
 import androidx.documentfile.provider.DocumentFile;
 
 public final class MainActivity extends Activity {
-    private static final int PICK_ROM = 41, PICK_MODEL = 42, PICK_GRAPHICS_FOLDER = 43;
+    private static final int PICK_ROM = 41, PICK_MODEL = 42, PICK_GRAPHICS_FOLDER = 43, PICK_GRAPHICS_ARCHIVE = 44;
     private static final int A = 1, B = 2, SELECT = 4, START = 8;
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -176,6 +176,13 @@ public final class MainActivity extends Activity {
         folderParams.topMargin = dp(8);
         root.addView(graphicsFolder, folderParams);
         graphicsFolder.setOnClickListener(v -> pickGraphicsFolder());
+        Button importGraphics = button("IMPORT DOWNLOADED GRAPHICS PACK");
+        importGraphics.setTextSize(13);
+        importGraphics.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(87, 76, 132)));
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(-1, dp(46));
+        importParams.topMargin = dp(8);
+        root.addView(importGraphics, importParams);
+        importGraphics.setOnClickListener(v -> pickGraphicsArchive());
 
         File[] games = findGames();
         LinearLayout section = new LinearLayout(this);
@@ -287,6 +294,58 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void pickGraphicsArchive() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/octet-stream", "application/zip"});
+        startActivityForResult(intent, PICK_GRAPHICS_ARCHIVE);
+    }
+
+    private void importGraphicsArchive(Uri uri) {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(22), dp(12), dp(22), dp(8));
+        TextView label = text("Checking downloaded Emerald graphics archive…", 13);
+        layout.addView(label, new LinearLayout.LayoutParams(-1, dp(42)));
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        layout.addView(bar, new LinearLayout.LayoutParams(-1, dp(12)));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Import Emerald graphics").setView(layout).setNegativeButton("Run in background", (d,w)->{}).create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+        new Thread(() -> {
+            String result;
+            try {
+                File rom = null;
+                for (File f : findGames()) if (f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")
+                        && GraphicsPackCatalog.ROM.equals(GraphicsPackCatalog.sha1(f))) { rom=f; break; }
+                if (rom == null) throw new IllegalStateException("Import the unmodified English revision 0 Pokémon Emerald ROM first.");
+                GraphicsPackCatalog.Match match = GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);
+                if (match == null) throw new IllegalStateException("No matching public Emerald graphics pack is available.");
+                InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) throw new java.io.IOException("Cannot open selected graphics archive");
+                File installed = GraphicsPackInstaller.importArchive(this, match, in, (done,total,phase)->handler.post(()->{
+                    label.setText(phase);
+                    bar.setProgress(total<=0?0:(int)Math.min(1000,done*1000/total));
+                }));
+                result = "Downloaded graphics archive verified and installed successfully.\n\nLocation: " + installed.getAbsolutePath()
+                        + "\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
+            } catch (Exception e) {
+                result = "Graphics import failed: " + (e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());
+            }
+            final String message = result;
+            handler.post(() -> {
+                if (!isFinishing()) {
+                    dialog.dismiss();
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Emerald enhancements")
+                            .setMessage(message).setPositiveButton("OK",null).show();
+                }
+            });
+        }, "superdream-graphics-import").start();
+    }
+
     private void checkEmeraldGraphics(Button source) {
         File[] games=findGames(); if(games.length==0){Toast.makeText(this,"Import Pokémon Emerald first.",Toast.LENGTH_LONG).show();return;}
         source.setEnabled(false); source.setText("VERIFYING & INSTALLING…");
@@ -387,6 +446,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_GRAPHICS_ARCHIVE) { importGraphicsArchive(data.getData()); return; }
         if (request == PICK_GRAPHICS_FOLDER) {
             Uri tree = data.getData();
             try {

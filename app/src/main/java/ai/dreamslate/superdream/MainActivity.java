@@ -18,6 +18,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -27,9 +28,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Comparator;
+import androidx.documentfile.provider.DocumentFile;
 
 public final class MainActivity extends Activity {
-    private static final int PICK_ROM = 41, PICK_MODEL = 42;
+    private static final int PICK_ROM = 41, PICK_MODEL = 42, PICK_GRAPHICS_FOLDER = 43;
     private static final int A = 1, B = 2, SELECT = 4, START = 8;
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -167,6 +169,13 @@ public final class MainActivity extends Activity {
         graphicsParams.topMargin = dp(10);
         root.addView(graphicsCheck, graphicsParams);
         graphicsCheck.setOnClickListener(v -> checkEmeraldGraphics(graphicsCheck));
+        Button graphicsFolder = button("CHOOSE GRAPHICS SAVE FOLDER");
+        graphicsFolder.setTextSize(13);
+        graphicsFolder.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(71, 86, 132)));
+        LinearLayout.LayoutParams folderParams = new LinearLayout.LayoutParams(-1, dp(46));
+        folderParams.topMargin = dp(8);
+        root.addView(graphicsFolder, folderParams);
+        graphicsFolder.setOnClickListener(v -> pickGraphicsFolder());
 
         File[] games = findGames();
         LinearLayout section = new LinearLayout(this);
@@ -246,20 +255,87 @@ public final class MainActivity extends Activity {
     }
 
 
+    private void pickGraphicsFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_GRAPHICS_FOLDER);
+    }
+
+    private void copyGraphicsFolder(File source, DocumentFile destination) throws Exception {
+        if (!source.isDirectory()) {
+            String name = source.getName();
+            String mime = name.endsWith(".png") ? "image/png" : name.endsWith(".json") ? "application/json" : "application/octet-stream";
+            DocumentFile old = destination.findFile(name);
+            if (old != null) old.delete();
+            DocumentFile target = destination.createFile(mime, name);
+            if (target == null) throw new java.io.IOException("Cannot create " + name + " in selected folder");
+            try (InputStream in = new java.io.FileInputStream(source);
+                 java.io.OutputStream out = getContentResolver().openOutputStream(target.getUri(), "w")) {
+                if (out == null) throw new java.io.IOException("Cannot write to selected folder");
+                byte[] buffer = new byte[65536]; int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            }
+            return;
+        }
+        DocumentFile dir = destination.findFile(source.getName());
+        if (dir == null || !dir.isDirectory()) dir = destination.createDirectory(source.getName());
+        if (dir == null) throw new java.io.IOException("Cannot create graphics subfolder");
+        File[] children = source.listFiles();
+        if (children != null) for (File child : children) {
+            if (child.getName().equals(".superdream-installed")) continue;
+            copyGraphicsFolder(child, dir);
+        }
+    }
+
     private void checkEmeraldGraphics(Button source) {
         File[] games=findGames(); if(games.length==0){Toast.makeText(this,"Import Pokémon Emerald first.",Toast.LENGTH_LONG).show();return;}
-        source.setEnabled(false);source.setText("VERIFYING & INSTALLING…");
+        source.setEnabled(false); source.setText("VERIFYING & INSTALLING…");
+        LinearLayout progressLayout = new LinearLayout(this);
+        progressLayout.setOrientation(LinearLayout.VERTICAL);
+        progressLayout.setPadding(dp(22), dp(12), dp(22), dp(8));
+        TextView progressText = text("Checking Emerald ROM and graphics catalogue…", 13);
+        progressLayout.addView(progressText, new LinearLayout.LayoutParams(-1, dp(42)));
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000); progress.setProgress(0);
+        progressLayout.addView(progress, new LinearLayout.LayoutParams(-1, dp(12)));
+        android.app.AlertDialog progressDialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Emerald enhancements").setView(progressLayout)
+                .setNegativeButton("Run in background", (d,w) -> {}).create();
+        progressDialog.setCanceledOnTouchOutside(false);
+        progressDialog.show();
         new Thread(()->{String message;
-            try {File rom=null;for(File f:games)if(f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")&&GraphicsPackCatalog.ROM.equals(GraphicsPackCatalog.sha1(f))){rom=f;break;}
-                if(rom==null)throw new IllegalStateException("Enhanced graphics require the unmodified English revision 0 Pokémon Emerald ROM.");
-                if(GraphicsPackInstaller.installed(this,GraphicsPackCatalog.ROM))message="The verified Emerald graphics pack is already installed.";
-                else {GraphicsPackCatalog.Match m=GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);if(m==null)throw new IllegalStateException("No matching public graphics pack is available.");
-                    if(!GraphicsPackCatalog.isUnmeteredWifi(this))throw new IllegalStateException("Connect to unmetered Wi-Fi, then retry. Downloads are restricted to unmetered Wi-Fi.");
-                    File installed=GraphicsPackInstaller.install(this,m);
-                    message="Graphics pack downloaded, checksum-verified, extracted and installed in "+installed.getName()+". The Android 3D gameplay renderer is still being connected; Classic mode remains unchanged.";
+            try {
+                File rom=null; for(File f:games) if(f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")&&GraphicsPackCatalog.ROM.equals(GraphicsPackCatalog.sha1(f))){rom=f;break;}
+                if(rom==null) throw new IllegalStateException("Enhanced graphics require the unmodified English revision 0 Pokémon Emerald ROM.");
+                if(GraphicsPackInstaller.installed(this,GraphicsPackCatalog.ROM)) message="The verified Emerald graphics pack is already installed.";
+                else {
+                    handler.post(()->progressText.setText("Connecting to the graphics catalogue…"));
+                    GraphicsPackCatalog.Match m=GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);
+                    if(m==null) throw new IllegalStateException("No matching public graphics pack is available.");
+                    File installed=GraphicsPackInstaller.install(this,m,(done,total,phase)->handler.post(()->{
+                        progressText.setText(phase);
+                        progress.setProgress(total<=0?0:(int)Math.min(1000,done*1000/total));
+                    }));
+                    String folder=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
+                    if(folder!=null) {
+                        handler.post(()->progressText.setText("Saving a copy to your selected folder…"));
+                        DocumentFile tree=DocumentFile.fromTreeUri(this,Uri.parse(folder));
+                        if(tree==null||!tree.canWrite()) throw new java.io.IOException("The selected graphics folder is no longer writable. Choose it again.");
+                        DocumentFile pack=tree.findFile("Superdream-Emerald-"+installed.getName());
+                        if(pack==null) pack=tree.createDirectory("Superdream-Emerald-"+installed.getName());
+                        if(pack==null) throw new java.io.IOException("Cannot create graphics pack folder at the selected location.");
+                        copyGraphicsFolder(installed,pack);
+                    }
+                    message="Graphics pack downloaded, verified and installed. Internal copy: "+installed.getAbsolutePath()+(folder==null?"":"\nBackup copy saved to your selected folder.")+"\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
                 }
-            }catch(Exception e){message="Graphics installation failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
-            final String result=message;handler.post(()->{source.setEnabled(true);source.setText("CHECK / INSTALL EMERALD 3D GRAPHICS");new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Emerald enhancements").setMessage(result).setPositiveButton("OK",null).show();});
+            } catch(Exception e) { message="Graphics installation failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()); }
+            final String result=message;
+            handler.post(()->{
+                if(!isFinishing()) {
+                    progressDialog.dismiss(); source.setEnabled(true); source.setText("CHECK / INSTALL EMERALD 3D GRAPHICS");
+                    new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Emerald enhancements").setMessage(result).setPositiveButton("OK",null).show();
+                }
+            });
         },"superdream-graphics-install").start();
     }
 
@@ -311,6 +387,15 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_GRAPHICS_FOLDER) {
+            Uri tree = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getSharedPreferences("graphics", MODE_PRIVATE).edit().putString("folder_uri", tree.toString()).apply();
+                Toast.makeText(this, "Graphics save folder selected.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) { Toast.makeText(this, "Could not save folder permission: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            return;
+        }
         if (request == PICK_MODEL) { importModel(data.getData()); return; }
         if (request != PICK_ROM) return;
         Uri uri = data.getData();

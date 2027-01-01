@@ -40,7 +40,6 @@ final class GraphicsPackInstaller {
    File content=new File(stage,"content");if(!content.mkdir())throw new IOException("Cannot stage content");extract(archive,content,p);
    try(FileWriter w=new FileWriter(new File(content,".superdream-installed"))){w.write(p.revision+"\n"+p.generation+"\n"+p.graphicsVersion+"\n");}
    File target=new File(root,p.revision+"-"+p.generation);if(target.exists())delete(target);if(!content.renameTo(target))throw new IOException("Could not activate graphics pack");return target;
-  }catch(Exception e){throw e;}finally{delete(stage);}
  }
  private static void download(GraphicsPackCatalog.Part p,File f,long offset,long grandTotal,ProgressListener listener)throws Exception{
   URL u=new URL(p.url);for(int k=0;k<5;k++){HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(20000);c.setReadTimeout(120000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept-Encoding","identity");int s=c.getResponseCode();

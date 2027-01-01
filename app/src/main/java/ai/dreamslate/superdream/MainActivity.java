@@ -2,6 +2,7 @@ package ai.dreamslate.superdream;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -516,62 +517,80 @@ public final class MainActivity extends Activity {
         }
         activeRom = rom; width = nativeWidth(); height = nativeHeight();
         if (width <= 0 || height <= 0) { nativeClose(); return; }
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         playing = true; buttons = 0;
         framePixels = new int[width * height];
         frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(10, 10, 10, 10); root.setBackgroundColor(Color.rgb(15, 12, 28));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setPadding(dp(6), dp(6), dp(6), dp(6));
+        root.setBackgroundColor(Color.rgb(15, 12, 28));
+
         FrameLayout display = new FrameLayout(this);
-        screen = new ImageView(this); screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        display.addView(screen, new FrameLayout.LayoutParams(-1, -1));
         enhancedView = new EnhancedFieldView(this);
-        enhancedView.setVisibility(View.GONE);
+        enhancedView.setVisibility(View.VISIBLE);
         display.addView(enhancedView, new FrameLayout.LayoutParams(-1, -1));
-        Button mode = button("SWITCH TO ENHANCED 3D");
-        mode.setTextSize(12);
+        root.addView(display, new LinearLayout.LayoutParams(0, -1, 3.15f));
+
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setGravity(Gravity.CENTER);
+        side.setPadding(dp(6), dp(4), dp(6), dp(4));
+        root.addView(side, new LinearLayout.LayoutParams(0, -1, 1.45f));
+
+        Button mode = button("SWITCH TO CLASSIC");
+        mode.setTextSize(13);
+        mode.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         mode.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 112, 105)));
-        root.addView(mode, new LinearLayout.LayoutParams(-1, dp(42)));
+        side.addView(mode, new LinearLayout.LayoutParams(-1, dp(42)));
         mode.setOnClickListener(v -> {
             boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
             enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
             screen.setVisibility(View.VISIBLE);
-            FrameLayout.LayoutParams screenParams = useEnhanced
-                    ? new FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM)
-                    : new FrameLayout.LayoutParams(-1, -1);
-            screen.setLayoutParams(screenParams);
-            screen.setBackgroundColor(Color.BLACK);
-            screen.setElevation(useEnhanced ? dp(8) : 0);
-            if (useEnhanced) enhancedView.resume();
-            else enhancedView.pause();
+            if (useEnhanced) enhancedView.resume(); else enhancedView.pause();
             mode.setText(useEnhanced ? "SWITCH TO CLASSIC" : "SWITCH TO ENHANCED 3D");
         });
-        root.addView(display, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout controls = new LinearLayout(this);
-        controls.setGravity(Gravity.CENTER_VERTICAL);
-        controls.setPadding(dp(12), dp(4), dp(12), dp(4));
+
+        screen = new ImageView(this);
+        screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        screen.setFilterBitmap(true);
+        screen.setBackgroundColor(Color.BLACK);
+        LinearLayout.LayoutParams screenParams = new LinearLayout.LayoutParams(-1, 0, 0.75f);
+        screenParams.topMargin = dp(6);
+        screenParams.bottomMargin = dp(6);
+        side.addView(screen, screenParams);
+
+        TextView panelLabel = text("GAME CONTROLS", 12);
+        panelLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        panelLabel.setTextColor(Color.rgb(190, 177, 224));
+        side.addView(panelLabel, new LinearLayout.LayoutParams(-1, dp(28)));
+
         LinearLayout directions = new LinearLayout(this);
         directions.setOrientation(LinearLayout.VERTICAL);
         directions.setGravity(Gravity.CENTER);
         LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER);
-        top.addView(pad("▲", UP), padParams(54)); directions.addView(top);
+        top.addView(pad("▲", UP), padParams(42)); directions.addView(top);
         LinearLayout middle = new LinearLayout(this); middle.setGravity(Gravity.CENTER);
-        middle.addView(pad("◀", LEFT), padParams(54));
-        middle.addView(pad("▼", DOWN), padParams(54));
-        middle.addView(pad("▶", RIGHT), padParams(54)); directions.addView(middle);
-        controls.addView(directions, new LinearLayout.LayoutParams(0, -1, 1));
+        middle.addView(pad("◀", LEFT), padParams(42));
+        middle.addView(pad("▼", DOWN), padParams(42));
+        middle.addView(pad("▶", RIGHT), padParams(42)); directions.addView(middle);
+        side.addView(directions, new LinearLayout.LayoutParams(-1, dp(100)));
+
         LinearLayout action = new LinearLayout(this); action.setGravity(Gravity.CENTER);
-        action.addView(pad("B", B), padParams(64)); action.addView(pad("A", A), padParams(64));
-        controls.addView(action, new LinearLayout.LayoutParams(0, -1, 1));
-        root.addView(controls, new LinearLayout.LayoutParams(-1, dp(150)));
+        action.addView(pad("B", B), padParams(50)); action.addView(pad("A", A), padParams(50));
+        side.addView(action, new LinearLayout.LayoutParams(-1, dp(60)));
+
         LinearLayout bottom = new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        bottom.addView(pad("SELECT", SELECT), padParams(58));
-        bottom.addView(pad("START", START), padParams(58));
-        bottom.addView(pad("L", L), padParams(48)); bottom.addView(pad("R", R), padParams(48));
-        root.addView(bottom, new LinearLayout.LayoutParams(-1, dp(48)));
-        Button back = button("Library"); back.setOnClickListener(v -> stopGame());
-        root.addView(back, new LinearLayout.LayoutParams(-1, 48));
+        bottom.addView(pad("SELECT", SELECT), padParams(42));
+        bottom.addView(pad("START", START), padParams(42));
+        bottom.addView(pad("L", L), padParams(42)); bottom.addView(pad("R", R), padParams(42));
+        side.addView(bottom, new LinearLayout.LayoutParams(-1, dp(54)));
+        Button back = button("LIBRARY");
+        back.setOnClickListener(v -> stopGame());
+        side.addView(back, new LinearLayout.LayoutParams(-1, dp(40)));
         setContentView(root);
         setGameplaySystemUi(true);
+        enhancedView.resume();
         frameLoop = new Runnable() {
             @Override public void run() {
                 if (!playing) return;
@@ -615,7 +634,7 @@ public final class MainActivity extends Activity {
         playing = false; if (frameLoop != null) handler.removeCallbacks(frameLoop);
         if (enhancedView != null) enhancedView.pause();
         enhancedView = null;
-        nativeClose(); activeRom = null; framePixels = null; frameBitmap = null; showLibrary();
+        nativeClose(); activeRom = null; framePixels = null; frameBitmap = null;\n        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); showLibrary();
     }
     @Override public void onBackPressed() { if (playing) stopGame(); else super.onBackPressed(); }
     @Override protected void onPause() { if (playing) { buttons = 0; if (frameLoop != null) handler.removeCallbacks(frameLoop); if (enhancedView != null) enhancedView.pause(); } super.onPause(); }

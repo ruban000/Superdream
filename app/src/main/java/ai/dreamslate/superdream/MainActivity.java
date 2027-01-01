@@ -64,12 +64,28 @@ public final class MainActivity extends Activity {
         TextView v = new TextView(this); v.setText(value); v.setTextColor(Color.WHITE);
         v.setTextSize(size); v.setGravity(Gravity.CENTER); return v;
     }
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
     private Button button(String label) {
-        Button b = new Button(this); b.setText(label); b.setAllCaps(false); return b;
+        Button b = new Button(this);
+        b.setText(label); b.setAllCaps(false); b.setTextColor(Color.WHITE);
+        b.setTextSize(14); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(63, 54, 96)));
+        return b;
+    }
+
+    private void setGameplaySystemUi(boolean gameplay) {
+        View decor = getWindow().getDecorView();
+        decor.setSystemUiVisibility(gameplay
+                ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                : View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
     private void showLibrary() {
         playing = false;
+        setGameplaySystemUi(false);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 32, 24, 24); root.setBackgroundColor(Color.rgb(15, 12, 28));
         TextView heading = text("superdream", 30); heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -146,25 +162,32 @@ public final class MainActivity extends Activity {
         root.setPadding(10, 10, 10, 10); root.setBackgroundColor(Color.rgb(15, 12, 28));
         screen = new ImageView(this); screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         root.addView(screen, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout controls = new LinearLayout(this); controls.setGravity(Gravity.CENTER);
-        LinearLayout directions = new LinearLayout(this); directions.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        controls.setPadding(dp(12), dp(4), dp(12), dp(4));
+        LinearLayout directions = new LinearLayout(this);
+        directions.setOrientation(LinearLayout.VERTICAL);
         directions.setGravity(Gravity.CENTER);
-        LinearLayout horizontal = new LinearLayout(this); horizontal.setGravity(Gravity.CENTER);
-        horizontal.addView(pad("◀", LEFT)); horizontal.addView(pad("▼", DOWN));
-        horizontal.addView(pad("▲", UP)); horizontal.addView(pad("▶", RIGHT));
-        directions.addView(pad("▲", UP)); directions.addView(horizontal);
-        controls.addView(directions, new LinearLayout.LayoutParams(0, 180, 1));
+        LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER);
+        top.addView(pad("▲", UP), padParams(54)); directions.addView(top);
+        LinearLayout middle = new LinearLayout(this); middle.setGravity(Gravity.CENTER);
+        middle.addView(pad("◀", LEFT), padParams(54));
+        middle.addView(pad("▼", DOWN), padParams(54));
+        middle.addView(pad("▶", RIGHT), padParams(54)); directions.addView(middle);
+        controls.addView(directions, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout action = new LinearLayout(this); action.setGravity(Gravity.CENTER);
-        action.addView(pad("B", B)); action.addView(pad("A", A));
-        controls.addView(action, new LinearLayout.LayoutParams(0, 180, 1));
-        root.addView(controls, new LinearLayout.LayoutParams(-1, 190));
+        action.addView(pad("B", B), padParams(64)); action.addView(pad("A", A), padParams(64));
+        controls.addView(action, new LinearLayout.LayoutParams(0, -1, 1));
+        root.addView(controls, new LinearLayout.LayoutParams(-1, dp(150)));
         LinearLayout bottom = new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        bottom.addView(pad("SELECT", SELECT)); bottom.addView(pad("START", START));
-        bottom.addView(pad("L", L)); bottom.addView(pad("R", R));
-        root.addView(bottom, new LinearLayout.LayoutParams(-1, 58));
+        bottom.addView(pad("SELECT", SELECT), padParams(58));
+        bottom.addView(pad("START", START), padParams(58));
+        bottom.addView(pad("L", L), padParams(48)); bottom.addView(pad("R", R), padParams(48));
+        root.addView(bottom, new LinearLayout.LayoutParams(-1, dp(48)));
         Button back = button("Library"); back.setOnClickListener(v -> stopGame());
         root.addView(back, new LinearLayout.LayoutParams(-1, 48));
         setContentView(root);
+        setGameplaySystemUi(true);
         frameLoop = new Runnable() {
             @Override public void run() {
                 if (!playing) return;
@@ -179,13 +202,24 @@ public final class MainActivity extends Activity {
         handler.post(frameLoop);
     }
 
+    private LinearLayout.LayoutParams padParams(int sizeDp) {
+        int size = dp(sizeDp);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(size, size);
+        p.setMargins(dp(3), dp(2), dp(3), dp(2)); return p;
+    }
+
     private Button pad(String label, int bit) {
-        Button b = button(label); b.setTextSize(label.length() > 1 ? 10 : 19);
+        Button b = button(label); b.setTextSize(label.length() > 1 ? 9 : 20);
+        b.setPadding(0, 0, 0, 0);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                label.equals("A") || label.equals("B") ? Color.rgb(112, 55, 85) : Color.rgb(63, 54, 96)));
         b.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_POINTER_DOWN) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
                 buttons |= bit; v.setPressed(true); return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL || event.getAction() == MotionEvent.ACTION_POINTER_UP) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_UP) {
                 buttons &= ~bit; v.setPressed(false); return true;
             }
             return true;

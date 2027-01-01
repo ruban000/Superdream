@@ -29,6 +29,7 @@ android {
 
 
 dependencies {
+    implementation 'androidx.documentfile:documentfile:1.0.1'
     implementation 'org.brotli:dec:0.1.2'
     // Filament provides the Android Vulkan/OpenGL renderer and glTF 2.0 runtime.
     implementation 'com.google.android.filament:filament-android:1.56.0'

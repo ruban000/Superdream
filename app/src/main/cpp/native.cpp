@@ -2,12 +2,14 @@
 #include <cstdint>
 #include <string>
 #include <mutex>
+#include <vector>
 
 extern "C" {
 #include "../../../../ios/Platform/Core/GameCore.h"
 }
 
 static std::mutex coreMutex;
+static std::vector<jint> convertedFrame;
 
 static std::string toString(JNIEnv *env, jstring value) {
     if (!value) return {};
@@ -40,8 +42,18 @@ Java_ai_dreamslate_superdream_MainActivity_nativeCopyFrame(JNIEnv *env, jclass, 
     if (width <= 0 || height <= 0 || !destination) return JNI_FALSE;
     const jsize required = static_cast<jsize>(width * height);
     if (env->GetArrayLength(destination) != required) return JNI_FALSE;
-    env->SetIntArrayRegion(destination, 0, required,
-        reinterpret_cast<const jint *>(gameVideo()));
+    // mGBA framebuffer bytes are RGBA; Android Bitmap needs opaque ARGB.
+    const uint32_t *source = gameVideo();
+    convertedFrame.resize(static_cast<size_t>(required));
+    for (jsize i = 0; i < required; ++i) {
+        const uint32_t pixel = source[i];
+        const uint32_t red = pixel & 0xFFu;
+        const uint32_t green = (pixel >> 8) & 0xFFu;
+        const uint32_t blue = (pixel >> 16) & 0xFFu;
+        convertedFrame[static_cast<size_t>(i)] =
+            static_cast<jint>(0xFF000000u | (red << 16) | (green << 8) | blue);
+    }
+    env->SetIntArrayRegion(destination, 0, required, convertedFrame.data());
     return JNI_TRUE;
 }
 

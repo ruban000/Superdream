@@ -31,7 +31,7 @@ import java.util.Comparator;
 import androidx.documentfile.provider.DocumentFile;
 
 public final class MainActivity extends Activity {
-    private static final int PICK_ROM = 41, PICK_MODEL = 42, PICK_GRAPHICS_FOLDER = 43, PICK_GRAPHICS_ARCHIVE = 44;
+    private static final int PICK_ROM = 41, PICK_MODEL = 42, PICK_GRAPHICS_FOLDER = 43, PICK_GRAPHICS_ARCHIVE = 44, PICK_GRAPHICS_ASSETS = 45;
     private static final int A = 1, B = 2, SELECT = 4, START = 8;
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -185,6 +185,13 @@ public final class MainActivity extends Activity {
         importParams.topMargin = dp(8);
         root.addView(importGraphics, importParams);
         importGraphics.setOnClickListener(v -> pickGraphicsArchive());
+        Button useExtracted = button("IMPORT EXTRACTED ASSETS  ·  USE EXISTING FOLDER");
+        useExtracted.setTextSize(13);
+        useExtracted.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 112, 105)));
+        LinearLayout.LayoutParams extractedParams = new LinearLayout.LayoutParams(-1, dp(46));
+        extractedParams.topMargin = dp(8);
+        root.addView(useExtracted, extractedParams);
+        useExtracted.setOnClickListener(v -> pickExtractedGraphicsFolder());
 
         File[] games = findGames();
         LinearLayout section = new LinearLayout(this);
@@ -268,6 +275,12 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent, PICK_GRAPHICS_FOLDER);
+    }
+
+    private void pickExtractedGraphicsFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_GRAPHICS_ASSETS);
     }
 
     private void copyGraphicsFolder(File source, DocumentFile destination) throws Exception {
@@ -445,6 +458,22 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (request == PICK_GRAPHICS_ARCHIVE) { importGraphicsArchive(data.getData()); return; }
+        if (request == PICK_GRAPHICS_ASSETS) {
+            Uri tree = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                DocumentFile selected = DocumentFile.fromTreeUri(this, tree);
+                if (!GraphicsPackStorage.isValidRoot(selected)) {
+                    Toast.makeText(this, "Invalid extracted pack folder. Select the Superdream-Emerald folder containing .superdream-installed and regions.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                getSharedPreferences("graphics", MODE_PRIVATE).edit().putString("asset_root_uri", tree.toString()).apply();
+                Toast.makeText(this, "Extracted graphics assets selected. No download or extraction needed.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Could not use extracted assets: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         if (request == PICK_GRAPHICS_FOLDER) {
             Uri tree = data.getData();
             try {

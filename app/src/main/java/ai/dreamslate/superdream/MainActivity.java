@@ -159,6 +159,15 @@ public final class MainActivity extends Activity {
         root.addView(modelStudio, studioParams);
         modelStudio.setOnClickListener(v -> pickModel());
 
+        Button graphicsCheck = button("CHECK EMERALD 3D GRAPHICS PACK");
+        graphicsCheck.setTextSize(13);
+        graphicsCheck.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        graphicsCheck.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 112, 105)));
+        LinearLayout.LayoutParams graphicsParams = new LinearLayout.LayoutParams(-1, dp(50));
+        graphicsParams.topMargin = dp(10);
+        root.addView(graphicsCheck, graphicsParams);
+        graphicsCheck.setOnClickListener(v -> checkEmeraldGraphics(graphicsCheck));
+
         File[] games = findGames();
         LinearLayout section = new LinearLayout(this);
         section.setGravity(Gravity.CENTER_VERTICAL);
@@ -234,6 +243,54 @@ public final class MainActivity extends Activity {
         root.addView(footer, footerParams);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+
+    private void checkEmeraldGraphics(Button source) {
+        File[] games = findGames();
+        if (games.length == 0) {
+            Toast.makeText(this, "Import Pokémon Emerald first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        source.setEnabled(false);
+        source.setText("CHECKING SIGNED GRAPHICS CATALOGUE…");
+        new Thread(() -> {
+            String message;
+            try {
+                GraphicsPackCatalog.Match match = null;
+                File matchedRom = null;
+                for (File game : games) {
+                    if (!game.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")) continue;
+                    String digest = GraphicsPackCatalog.sha1(game);
+                    if ("f3ae088181bf583e55daf962a92bb46f4f1d07b7".equals(digest)) {
+                        matchedRom = game;
+                        match = GraphicsPackCatalog.lookup(digest);
+                        break;
+                    }
+                }
+                if (matchedRom == null) {
+                    message = "No supported Pokémon Emerald ROM found. Enhanced graphics require the unmodified English revision 0 ROM.";
+                } else if (match == null) {
+                    message = "Your Emerald ROM is supported, but no matching public graphics pack is listed yet.";
+                } else {
+                    message = "Verified Emerald graphics pack found. Version " + match.graphicsVersion
+                            + " · " + match.partCount + " download parts · " + readableSize(match.bytes)
+                            + ". Pack installation is the next Android step; Classic gameplay is unchanged.";
+                }
+            } catch (Exception e) {
+                message = "Graphics check failed: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            final String result = message;
+            handler.post(() -> {
+                source.setEnabled(true);
+                source.setText("CHECK EMERALD 3D GRAPHICS PACK");
+                new android.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Emerald enhancements")
+                        .setMessage(result)
+                        .setPositiveButton("OK", null)
+                        .show();
+            });
+        }, "superdream-graphics-check").start();
     }
 
     private void pickModel() {

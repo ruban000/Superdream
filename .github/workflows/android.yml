@@ -81,12 +81,15 @@ jobs:
           set -euo pipefail
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/superdream-release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/superdream-release.jks" >> "$GITHUB_ENV"
+          KEY_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/superdream-release.jks" -storepass "$KEYSTORE_PASSWORD" -storetype JKS | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1; exit}')
+          if [ -z "$KEY_ALIAS" ]; then echo "No private-key alias found in release keystore"; exit 1; fi
+          echo "KEYSTORE_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
       - name: Build APK
         env:
           MGBA_SOURCE_DIR: ${{ github.workspace }}/.local/mgba-0.10.5
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-          KEYSTORE_ALIAS_PASSWORD: ${{ secrets.KEYSTORE_ALIAS_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ env.KEYSTORE_ALIAS }}
+          KEYSTORE_ALIAS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -n "${KEYSTORE_FILE:-}" ]; then

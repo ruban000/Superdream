@@ -576,11 +576,9 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!playing) return;
                 nativeStep(buttons);
-                if (enhancedView == null || enhancedView.getVisibility() != View.VISIBLE) {
-                    if (nativeCopyFrame(framePixels)) {
-                        frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
-                        screen.setImageBitmap(frameBitmap);
-                    }
+                if (nativeCopyFrame(framePixels)) {
+                    frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
+                    screen.setImageBitmap(frameBitmap);
                 }
                 handler.postDelayed(this, 16);
             }

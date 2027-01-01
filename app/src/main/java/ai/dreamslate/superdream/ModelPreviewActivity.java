@@ -148,7 +148,8 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
         choreographer.removeFrameCallback(this);
         loader.shutdownNow();
         if (viewer != null) {
-            viewer.destroy();
+            viewer.destroyModel();
+            viewer.getEngine().destroy();
             viewer = null;
         }
         super.onDestroy();

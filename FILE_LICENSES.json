@@ -24,8 +24,8 @@
     },
     ".gitignore": {
       "license": "MIT",
-      "sha256": "b10a25e2d00ba68f4d528c80c67737e61b7acd6fc4eb5f39ac4d5fdf3117f424",
-      "source": "tools/licensing/kit.gitignore"
+      "sha256": "aa92b6b6908e3ff1ca73a526182d31020cee6e10064e94bba3e99a5f288120f8",
+      "source": ".gitignore"
     },
     "CONTRIBUTING.md": {
       "license": "MIT",
@@ -5489,7 +5489,7 @@
     },
     ".github/workflows/android.yml": {
       "license": "MIT",
-      "sha256": "447890d6f0acd9f425743b9eb40f913f491485225b2024688e083816680a778d",
+      "sha256": "7942953f3d6ac72757ce9ccca53dc50f5a5a6ff0ac46bf4b274a8ea1caae3834",
       "source": ".github/workflows/android.yml"
     },
     "settings.gradle": {
@@ -5509,7 +5509,7 @@
     },
     "app/build.gradle": {
       "license": "MIT",
-      "sha256": "aac2776a45f6d300b1f4a3ec1b95ee5820887923724dc69a69d20c57dd0af1b2",
+      "sha256": "a63b6236bddebf5216538952fe2d0d64df93b48140c239aea9503af3589138ed",
       "source": "app/build.gradle"
     },
     "app/src/main/AndroidManifest.xml": {

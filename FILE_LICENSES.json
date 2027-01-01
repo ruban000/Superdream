@@ -164,7 +164,7 @@
     },
     "ios/Console/DISTRIBUTION.md": {
       "license": "MIT",
-      "sha256": "1329912b9849799bef8247306bfc642f587c4cdc3f799bcbd50f25865c179fb4",
+      "sha256": "0ec044e4192dac7894f9baa2979430e09f90d6ea6b31fbf2292ba1a72052fc7c",
       "source": "ios/Console/DISTRIBUTION.md"
     },
     "ios/Console/Empty.swift": {
@@ -1084,7 +1084,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "b76684df58b4b51d66481f027befcb06d1bc0c20dd55ae34b8eaa77b549569b0",
+      "sha256": "b1f3b38a7f7143909e82e5024c36900cb356df9310dae74add8321e7fe613793",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5292,9 +5292,14 @@
       "sha256": "a44a40d451d13acad9a82725f89db040bbe62519924b4858e07f66717d4f44dc",
       "source": "ios/Platform/Engine/World.swift"
     },
+    "ios/Platform/Host/ExternalPad.swift": {
+      "license": "MIT",
+      "sha256": "416155b67d4087fc64e95f8c8d1daa015ba8dac98bb9eb6664a5a672314949c5",
+      "source": "ios/Platform/Host/ExternalPad.swift"
+    },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "48dd1c91f65962cbf595dc6bc4e1d5de03b6cd8d4b258147d3755ed76a3ebf74",
+      "sha256": "ec298b71286666ed23edfe79df321cd2de53ad396775483df592e6214722a8a6",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {

@@ -54,7 +54,7 @@ HOST = (
             "ArtworkGallery",
         )
     ]
-    + ["Platform/Host/Player.swift"]
+    + ["Platform/Host/Player.swift", "Platform/Host/ExternalPad.swift"]
 )
 ENGINE = ['Platform/Engine/'+name+'.swift' for name in ('Archive', 'Models', 'Packs', 'Session', 'World')]
 SHARED = [

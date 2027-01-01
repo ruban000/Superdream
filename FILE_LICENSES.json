@@ -174,7 +174,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "d3b737f565d550b2f796e6126f96a4ce2686e316421937130a3b8a58e9e89566",
+      "sha256": "28918abadc54d8a63f58da58376391bb09011d168a83b7b46d079d1358571720",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1059,7 +1059,7 @@
     },
     "ios/Console/PackDownload.swift": {
       "license": "MIT",
-      "sha256": "b884b06120899584b6431447320af5d0d9292a55a34dc38931600b87b5bf23ad",
+      "sha256": "7ad53f1299b367e9d82dec9dcc84431cef3f608edc86ecb6af66f2482bb6c48e",
       "source": "ios/Console/PackDownload.swift"
     },
     "ios/Console/Package.swift": {
@@ -1084,7 +1084,7 @@
     },
     "ios/Console/build.py": {
       "license": "MIT",
-      "sha256": "13cd3d319df38c424d3d264a49f8816b00a95b57fbaae0692f32aa701036ef98",
+      "sha256": "f3c54e54e53660144c375834503201d2b9c4216d7d2097f9a0d419c5166126d6",
       "source": "ios/Console/build.py"
     },
     "ios/Import/GLB/DracoBridge.cpp": {
@@ -5382,10 +5382,20 @@
       "sha256": "792e283c334c339e95a72b16bf437afce388e14f9a63df96e3166900a7c9ebcd",
       "source": "ios/Tests/ContentStoreProbe.swift"
     },
+    "ios/Tests/PackDownloadProbe.swift": {
+      "license": "MIT",
+      "sha256": "4398d517ed6e9d998b5af2c58ac63c4d4a2e0d4421daa3c0ad05c7d5fbd7fe78",
+      "source": "ios/Tests/PackDownloadProbe.swift"
+    },
     "ios/Tests/test_content_store.py": {
       "license": "MIT",
       "sha256": "fa0ac37c58d987e332d40135e32d786dd288468f7f6eb052286508dd1ab0e4e9",
       "source": "ios/Tests/test_content_store.py"
+    },
+    "ios/Tests/test_pack_download.py": {
+      "license": "MIT",
+      "sha256": "f5f7a6543004c6ddcc2d11176c4a5772e0459e8a9767cc46eb8b83459e436d1f",
+      "source": "ios/Tests/test_pack_download.py"
     },
     "ios/Tools/EMERALD-MODELS.md": {
       "license": "PolyForm-Noncommercial-1.0.0",

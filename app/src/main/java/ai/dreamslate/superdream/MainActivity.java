@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
     private static native void nativeStep(int buttons);
     private static native boolean nativeCopyFrame(int[] destination);
     static native boolean nativeReadEmeraldField(int[] destination);
+    private static native String nativeReadEmeraldDialogue();
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();
@@ -546,7 +547,7 @@ public final class MainActivity extends Activity {
         mode.setOnClickListener(v -> {
             boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
             enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
-            screen.setVisibility(View.VISIBLE);
+            screen.setVisibility(useEnhanced ? View.GONE : View.VISIBLE);
             if (useEnhanced) enhancedView.resume(); else enhancedView.pause();
             mode.setText(useEnhanced ? "SWITCH TO CLASSIC" : "SWITCH TO ENHANCED 3D");
         });
@@ -597,8 +598,10 @@ public final class MainActivity extends Activity {
                 nativeStep(buttons);
                 if (nativeCopyFrame(framePixels)) {
                     frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
-                    screen.setImageBitmap(frameBitmap);
+                    if (screen.getVisibility() == View.VISIBLE) screen.setImageBitmap(frameBitmap);
                 }
+                if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE)
+                    enhancedView.updateDialogue(nativeReadEmeraldDialogue());
                 handler.postDelayed(this, 16);
             }
         };

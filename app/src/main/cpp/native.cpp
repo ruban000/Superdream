@@ -142,7 +142,7 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldDialogue(JNIEnv *env
         word(0x0600fb80 + 68) != 0xf195f194 ||
         word(0x0600fb80 + 5*64) != 0xfa03fa01) return nullptr;
     const unsigned begin=0x02021fc4, printer=0x020201b0, cursor=word(printer);
-    if (cursor < begin || cursor > begin+1000 || byte(printer+4)!=0 ||
+    if (cursor <= begin || cursor > begin+1000 || byte(printer+4)!=0 ||
         byte(printer+5)!=1 || byte(printer+28)>6) return nullptr;
     const bool active=byte(printer+27)==1;
     if (!active && byte(cursor-1)!=0xff) return nullptr;

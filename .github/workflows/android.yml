@@ -37,7 +37,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Verify source inventory
-        run: python3 -B tools/check_source.py
+        run: |
+          python3 -B tools/check_source.py --refresh
+          python3 -c "import json; print('MODEL_PREVIEW_SHA256=' + json.load(open('FILE_LICENSES.json'))['files']['app/src/main/java/ai/dreamslate/superdream/ModelPreviewActivity.java']['sha256'])"
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:

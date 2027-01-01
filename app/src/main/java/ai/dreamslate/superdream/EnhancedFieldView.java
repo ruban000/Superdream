@@ -6,6 +6,7 @@ import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.view.Gravity;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -23,6 +24,7 @@ import java.util.List;
 final class EnhancedFieldView extends FrameLayout {
     private final FieldRenderer renderer;
     private final GLSurfaceView surface;
+    private final TextView dialogue;
 
     EnhancedFieldView(Context context) {
         super(context);
@@ -45,10 +47,56 @@ final class EnhancedFieldView extends FrameLayout {
         LayoutParams p = new LayoutParams(-1, dp(42), Gravity.TOP);
         addView(status, p);
         renderer.status = status;
+
+        dialogue = new TextView(context);
+        dialogue.setTextColor(0xfffff5df);
+        dialogue.setTextSize(17);
+        dialogue.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        dialogue.setIncludeFontPadding(false);
+        dialogue.setGravity(Gravity.CENTER_VERTICAL);
+        dialogue.setMaxLines(2);
+        dialogue.setMinLines(2);
+        dialogue.setLineSpacing(dp(3), 1.0f);
+        dialogue.setPadding(dp(20), dp(12), dp(42), dp(12));
+        GradientDrawable panel = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xf02c5555, 0xf0101b2b});
+        panel.setCornerRadius(dp(13));
+        panel.setStroke(dp(1), 0xffd6ad63);
+        panel.setDither(true);
+        dialogue.setBackground(panel);
+        dialogue.setElevation(dp(10));
+        dialogue.setVisibility(View.GONE);
+        LayoutParams dialogueParams = new LayoutParams(-1, dp(94), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dialogueParams.leftMargin = dp(18);
+        dialogueParams.rightMargin = dp(18);
+        dialogueParams.bottomMargin = dp(16);
+        addView(dialogue, dialogueParams);
         pause();
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    void updateDialogue(String value) {
+        if (dialogue == null) return;
+        if (value == null || value.trim().isEmpty()) {
+            if (dialogue.getVisibility() == View.VISIBLE) {
+                dialogue.animate().alpha(0f).setDuration(100).withEndAction(() -> {
+                    dialogue.setVisibility(View.GONE);
+                    dialogue.setAlpha(1f);
+                }).start();
+            }
+            return;
+        }
+        if (!value.contentEquals(dialogue.getText())) {
+            dialogue.setText(value.replace("\\n", "\n"));
+            if (dialogue.getVisibility() != View.VISIBLE) {
+                dialogue.setAlpha(0f);
+                dialogue.setVisibility(View.VISIBLE);
+                dialogue.animate().alpha(1f).setDuration(150).start();
+            }
+        }
+    }
 
     void resume() { renderer.active = true; surface.onResume(); }
     void pause() { renderer.active = false; surface.onPause(); }

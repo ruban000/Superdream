@@ -21,11 +21,12 @@ import java.util.List;
 
 final class EnhancedFieldView extends FrameLayout {
     private final FieldRenderer renderer;
+    private final GLSurfaceView surface;
 
     EnhancedFieldView(Context context) {
         super(context);
         setBackgroundColor(0xff11101c);
-        GLSurfaceView surface = new GLSurfaceView(context);
+        surface = new GLSurfaceView(context);
         surface.setEGLContextClientVersion(2);
         renderer = new FieldRenderer(context, this);
         surface.setRenderer(renderer);
@@ -44,8 +45,8 @@ final class EnhancedFieldView extends FrameLayout {
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
-    void resume() { renderer.active = true; }
-    void pause() { renderer.active = false; }
+    void resume() { renderer.active = true; surface.onResume(); }
+    void pause() { renderer.active = false; surface.onPause(); }
 
     private static final class Mesh {
         final FloatBuffer data;

@@ -73,16 +73,36 @@ jobs:
           cmp .local/mgba-${MGBA_VERSION}/LICENSE notices/mgba-MPL-2.0.txt
           cmp .local/mgba-${MGBA_VERSION}/src/third-party/inih/LICENSE.txt notices/inih-BSD-3-Clause.txt
           cmp .local/mgba-${MGBA_VERSION}/src/third-party/blip_buf/license.txt notices/blip_buf-LGPL-2.1.txt
+      - name: Decode release keystore
+        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/superdream-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/superdream-release.jks" >> "$GITHUB_ENV"
       - name: Build APK
         env:
           MGBA_SOURCE_DIR: ${{ github.workspace }}/.local/mgba-0.10.5
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_ALIAS_PASSWORD: ${{ secrets.KEYSTORE_ALIAS_PASSWORD }}
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace assembleDebug -PmgbaSourceDir="${MGBA_SOURCE_DIR}"
+          if [ -n "${KEYSTORE_FILE:-}" ]; then
+            gradle --no-daemon --stacktrace assembleRelease -PmgbaSourceDir="${MGBA_SOURCE_DIR}"
+            mkdir -p app/build/outputs/apk/release
+            cp app/build/outputs/apk/release/*.apk app/build/outputs/apk/release/superdream-android-release.apk
+          else
+            echo "Signing secrets unavailable; building debug APK as fallback"
+            gradle --no-daemon --stacktrace assembleDebug -PmgbaSourceDir="${MGBA_SOURCE_DIR}"
+          fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: superdream-android-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: superdream-android-apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

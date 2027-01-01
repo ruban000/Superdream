@@ -85,6 +85,11 @@ bool gameRecognizes(const char *path){
 _Static_assert(sizeof(color_t)==4,"expected RGBA8");
 static void quiet(struct mLogger*l,int c,enum mLogLevel v,const char*f,va_list args){}
 static struct mLogger logger={quiet,0};
+// At 2x, each emulated second gets half as many samples in the 48 kHz stream.
+void gameSetFastForward(bool enabled) {
+    for(int i=0;i<2;i++)
+        blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),enabled ? 24000 : 48000);
+}
 int gameBoot(const char *rom,const char *save){
     mLogSetDefaultLogger(&logger);
     gameClose();
@@ -101,7 +106,7 @@ int gameBoot(const char *rom,const char *save){
     core->reset(core);
     gameClearAudio();
     core->setAudioBufferSize(core,4096);
-    for(int i=0;i<2;i++)blip_set_rates(core->getAudioChannel(core,i),core->frequency(core),48000);
+    gameSetFastForward(false);
     // GB selects its model during reset, which can turn off the SGB border.
     core->desiredVideoDimensions(core,&width,&height);
     core->setVideoBuffer(core,video,width);

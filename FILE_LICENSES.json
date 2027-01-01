@@ -5244,12 +5244,12 @@
     },
     "ios/Platform/Core/GameCore.h": {
       "license": "MIT",
-      "sha256": "3f18b88dbdc2633705f6ac7f6a1a5c53433f34404cba5a11aeec361db9e0c68d",
+      "sha256": "8f15ea45672bf82c89bba85df8243fd1daadd1589ba882bb1665618f01ef71d8",
       "source": "ios/Platform/Core/GameCore.h"
     },
     "ios/Platform/Core/GameDriver.h": {
       "license": "MIT",
-      "sha256": "0dd3fcfae64c54ac33991148816b16d9127241ac961fba4c075ce0d0eff2864b",
+      "sha256": "3fee4f3083f00ed8581e6a95732c47145c950ba9d9e5752d35a494bcaa693f33",
       "source": "ios/Platform/Core/GameDriver.h"
     },
     "ios/Platform/Core/GameRead.h": {
@@ -5284,7 +5284,7 @@
     },
     "ios/Platform/Engine/Session.swift": {
       "license": "MIT",
-      "sha256": "a6c5af94823afa41ebf98a35c2c25f7707cc43a0416a92ca11090a7499891c9c",
+      "sha256": "6a8b0cc2fb4fd8752e646e302043fcf87ed8482239628f4ef3e12ad0f2b992ba",
       "source": "ios/Platform/Engine/Session.swift"
     },
     "ios/Platform/Engine/World.swift": {
@@ -5294,7 +5294,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "48dd1c91f65962cbf595dc6bc4e1d5de03b6cd8d4b258147d3755ed76a3ebf74",
+      "sha256": "3fe91516c66d1f029cb80b7297ecf9a6023d0cc525f482af8c2dfb6db2145297",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {

@@ -114,6 +114,12 @@ private func identity(_ file: URL) throws -> String {
     selection = GridSelection(choice, panel: panel)
   }
   public let rate: Double, width: Int, height: Int
+  public var fastForward = false {
+    didSet {
+      precondition(Self.owner === self)
+      gameSetFastForward(fastForward)
+    }
+  }
   public var display: Data {
     precondition(Self.owner === self)
     return Data(bytes: gameVideo(), count: width * height * 4)

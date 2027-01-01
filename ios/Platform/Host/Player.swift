@@ -102,7 +102,7 @@ public enum GameAudioSession {
       #endif
       session.step(input)
       taps = 0
-      next += 1 / session.rate
+      next += (session.fastForward ? 0.5 : 1) / session.rate
     } while next <= time
     let pixels = session.display
     #if CONSOLE_MODULE
@@ -186,10 +186,11 @@ public enum GameAudioSession {
       let size = min(85, (wide ? rail - 8 : grip.width * 0.43) * 0.48, diameter * 0.62)
       place("a", right + size * 0.53, y - size * 0.29, size, size)
       place("b", right - size * 0.53, y + size * 0.29, size, size)
-      let shoulder = wide ? min(106, rail - 60) : min(112, grip.width * 0.284)
+      let shoulder = wide ? min(106, rail - 60) : max(44, min(112, grip.width * 0.284, span - 96))
       place("l", wide ? left + 24 : left, top, shoulder, 46)
       place("r", wide ? right - 24 : right, top, shoulder, 46)
-      place("library", wide ? left - shoulder / 2 - 4 : grip.midX, top, 44, 44)
+      place("library", wide ? left - shoulder / 2 - 4 : grip.midX - 24, top, 44, 44)
+      place("flip", wide ? right + shoulder / 2 + 4 : grip.midX + 24, top, 44, 44)
       place("select", wide ? left : grip.midX - 47, bottom, 80, 44)
       place("start", wide ? right : grip.midX + 47, bottom, 80, 44)
     }
@@ -200,7 +201,7 @@ public enum GameAudioSession {
       guard ratio > 0, ratio.isFinite else { return nil }
       picture = Self.fit(ratio, in: plan.picture)
       deck = plan.deck
-      for id in plan.form.keys.keys where id != "flip" {
+      for id in plan.form.keys.keys {
         guard let hit = plan.target(id) else { return nil }
         keys[id] = hit
       }
@@ -211,6 +212,7 @@ public enum GameAudioSession {
   /// The drawing is cached by UIKit. Presses only move the individual key layers.
   private final class VioletPlastic: UIView {
     let key: String?
+    var fastForward = false { didSet { setNeedsDisplay() } }
     var layout: ClassicLayout? { didSet { setNeedsDisplay() } }
 
     init(key: String? = nil) {
@@ -277,17 +279,6 @@ public enum GameAudioSession {
         color(0xd9baff, 0.058).setFill()
         sheen.fill()
         rim(sheen, 0.08)
-        if let library = layout.keys["library"], let right = layout.keys["r"],
-          library.maxX < layout.picture.minX
-        {
-          let led = CGRect(x: right.maxX + 19, y: right.midY - 4, width: 8, height: 8)
-          ctx.saveGState()
-          ctx.setShadow(offset: .zero, blur: 9, color: color(0x79eadc).cgColor)
-          color(0x9dffe2).setFill()
-          capsule(led).fill()
-          ctx.restoreGState()
-          rim(capsule(led.insetBy(dx: -2, dy: -2)), 0.22)
-        }
         for (id, box) in layout.keys {
           let r = box.insetBy(dx: 2, dy: 2)
           let socket = capsule(id == "pad" ? box : r)
@@ -340,7 +331,8 @@ public enum GameAudioSession {
       ctx.restoreGState()
       shade(
         face,
-        key == "a"
+        fastForward ? [0xc1ffeb, 0x67e3c3, 0x39b6aa]
+        : key == "a"
           ? [0xd79cff, 0x9b59d2, 0x8135ae, 0x602389, 0x7c41a5]
           : [0xa465d4, 0x793bac, 0x602489, 0x511b7b, 0x662c89], diagonal: true)
       rim(face, 0.4, 1.2)
@@ -360,19 +352,19 @@ public enum GameAudioSession {
           rim(notch, 0.7, 2.5)
           ctx.restoreGState()
         }
-      } else if key == "library" {
+      } else if key == "library" || (key == "flip" && !fastForward) {
         let icon = UIImage(
-          systemName: "books.vertical.fill",
+          systemName: key == "flip" ? "forward.fill" : "books.vertical.fill",
           withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium))
         icon?.withTintColor(color(0xf4e6ff), renderingMode: .alwaysOriginal)
           .draw(in: CGRect(x: r.midX - 9, y: r.midY - 8, width: 18, height: 16))
       } else {
-        let size: CGFloat = key.count > 1 ? 11 : min(26, r.height * 0.46)
+        let size: CGFloat = fastForward ? 15 : key.count > 1 ? 11 : min(26, r.height * 0.46)
         let label = NSAttributedString(
-          string: key.uppercased(),
+          string: fastForward ? "2×" : key.uppercased(),
           attributes: [
             .font: UIFont.systemFont(ofSize: size, weight: .bold),
-            .foregroundColor: color(0xf5eaff),
+            .foregroundColor: color(fastForward ? 0x261539 : 0xf5eaff),
           ])
         let text = label.size()
         label.draw(at: CGPoint(x: r.midX - text.width / 2, y: r.midY - text.height / 2))
@@ -406,6 +398,11 @@ public enum GameAudioSession {
           accessibilityLabel = name.capitalized
         }
         required init?(coder: NSCoder) { fatalError() }
+        func showSpeed(_ fast: Bool) {
+          cap.fastForward = fast
+          isSelected = fast
+          accessibilityValue = fast ? "Double speed" : "Normal speed"
+        }
         override var isHighlighted: Bool {
           didSet {
             face.isHidden = !isHighlighted
@@ -423,7 +420,8 @@ public enum GameAudioSession {
       }
       private var previous: Geometry?
       private static let keys: [String: Int32] = [
-        "a": 1, "b": 2, "select": 4, "start": 8, "r": 256, "l": 512, "library": 0,
+        "a": 1, "b": 2, "select": 4, "start": 8, "r": 256, "l": 512,
+        "library": 0, "flip": 0,
       ]
 
       init(_ console: Console, exit: @escaping () -> Void) {
@@ -459,7 +457,16 @@ public enum GameAudioSession {
               self?.haptic.impactOccurred()
               if bit != 0 { self?.console.press(bit, true) }
             }, for: [.touchDown, .touchDragEnter])
-          if bit == 0 {
+          if name == "flip" {
+            // Classic has no 3D view, so reuse the flip switch for fast forward.
+            button.accessibilityLabel = "Fast forward"
+            button.showSpeed(console.session.fastForward)
+            button.addAction(UIAction { [weak console, weak button] _ in
+              guard let console else { return }
+              console.session.fastForward.toggle()
+              button?.showSpeed(console.session.fastForward)
+            }, for: .primaryActionTriggered)
+          } else if bit == 0 {
             button.addAction(UIAction { _ in exit() }, for: .touchUpInside)
           } else {
             button.addAction(
@@ -570,8 +577,8 @@ public enum GameAudioSession {
         }
         for (id, button) in buttons {
           button.frame = layout.keys[id]!
-          button.cap.isHidden = photo
-          if let plan, let plate = deck.plate(id, plan) {
+          button.cap.isHidden = photo && id != "flip"
+          if let plan, button.cap.isHidden, let plate = deck.plate(id, plan) {
             button.face.image = UIImage(cgImage: plate.image)
             button.face.frame = plate.frame.offsetBy(dx: -button.frame.minX, dy: -button.frame.minY)
           } else {

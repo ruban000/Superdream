@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 
 public final class MainActivity extends Activity {
-    private static final int PICK_ROM = 41;
+    private static final int PICK_ROM = 41, PICK_MODEL = 42;
     private static final int A = 1, B = 2, SELECT = 4, START = 8;
     private static final int RIGHT = 16, LEFT = 32, UP = 64, DOWN = 128, R = 256, L = 512;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
 
     private File gamesDir() { File f = new File(getFilesDir(), "Games"); f.mkdirs(); return f; }
     private File savesDir() { File f = new File(getFilesDir(), "Saves"); f.mkdirs(); return f; }
+    private File modelsDir() { File f = new File(getFilesDir(), "Models"); f.mkdirs(); return f; }
 
     private TextView text(String value, int size) {
         TextView v = new TextView(this); v.setText(value); v.setTextColor(Color.WHITE);
@@ -149,6 +150,15 @@ public final class MainActivity extends Activity {
         add.setOnClickListener(v -> pickRom());
         root.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
+        Button modelStudio = button("OPEN 3D MODEL STUDIO  ·  IMPORT GLB");
+        modelStudio.setTextSize(13);
+        modelStudio.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        modelStudio.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(71, 86, 132)));
+        LinearLayout.LayoutParams studioParams = new LinearLayout.LayoutParams(-1, dp(52));
+        studioParams.topMargin = dp(12);
+        root.addView(modelStudio, studioParams);
+        modelStudio.setOnClickListener(v -> pickModel());
+
         File[] games = findGames();
         LinearLayout section = new LinearLayout(this);
         section.setGravity(Gravity.CENTER_VERTICAL);
@@ -226,6 +236,44 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
     }
 
+    private void pickModel() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("model/gltf-binary");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"model/gltf-binary", "application/octet-stream"});
+        startActivityForResult(intent, PICK_MODEL);
+    }
+
+    private void importModel(Uri uri) {
+        String path = uri.getLastPathSegment();
+        String name = path == null ? "model.glb" : path.substring(path.lastIndexOf(':') + 1);
+        if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".glb")) {
+            Toast.makeText(this, "Choose a binary glTF .glb model.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IllegalStateException("Cannot read selected model");
+            File target = new File(modelsDir(), System.currentTimeMillis() + "_" + name);
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[65536];
+                int n; long total = 0;
+                while ((n = in.read(buffer)) != -1) {
+                    total += n;
+                    if (total > 64L * 1024L * 1024L) throw new IllegalArgumentException("GLB exceeds 64 MB");
+                    out.write(buffer, 0, n);
+                }
+                if (total < 20) throw new IllegalArgumentException("GLB file is incomplete");
+            }
+            Intent preview = new Intent(this, ModelPreviewActivity.class);
+            preview.putExtra("model_path", target.getAbsolutePath());
+            startActivity(preview);
+        } catch (Exception e) {
+            Toast.makeText(this, "Model import failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void pickRom() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*");
@@ -235,7 +283,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_ROM || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_MODEL) { importModel(data.getData()); return; }
+        if (request != PICK_ROM) return;
         Uri uri = data.getData();
         String name = "game.gba";
         String path = uri.getLastPathSegment();

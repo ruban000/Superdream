@@ -1,7 +1,6 @@
 #include <jni.h>
 #include <cstdint>
 #include <string>
-#include <vector>
 #include <mutex>
 
 extern "C" {
@@ -9,7 +8,6 @@ extern "C" {
 }
 
 static std::mutex coreMutex;
-static std::vector<jint> framePixels;
 
 static std::string toString(JNIEnv *env, jstring value) {
     if (!value) return {};
@@ -36,18 +34,16 @@ Java_ai_dreamslate_superdream_MainActivity_nativeStep(JNIEnv *, jclass, jint but
     if (gameWidth() > 0) gameStep(buttons);
 }
 
-extern "C" JNIEXPORT jintArray JNICALL
-Java_ai_dreamslate_superdream_MainActivity_nativeFrame(JNIEnv *env, jclass) {
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ai_dreamslate_superdream_MainActivity_nativeCopyFrame(JNIEnv *env, jclass, jintArray destination) {
     std::lock_guard<std::mutex> lock(coreMutex);
     const int width = gameWidth(), height = gameHeight();
-    if (width <= 0 || height <= 0) return nullptr;
-    const auto *pixels = gameVideo();
-    const size_t count = static_cast<size_t>(width) * height;
-    framePixels.resize(count);
-    for (size_t i = 0; i < count; ++i) framePixels[i] = static_cast<jint>(pixels[i]);
-    jintArray result = env->NewIntArray(static_cast<jsize>(count));
-    if (result) env->SetIntArrayRegion(result, 0, static_cast<jsize>(count), framePixels.data());
-    return result;
+    if (width <= 0 || height <= 0 || !destination) return JNI_FALSE;
+    const jsize required = static_cast<jsize>(width * height);
+    if (env->GetArrayLength(destination) != required) return JNI_FALSE;
+    env->SetIntArrayRegion(destination, 0, required,
+        reinterpret_cast<const jint *>(gameVideo()));
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jint JNICALL
@@ -60,5 +56,5 @@ Java_ai_dreamslate_superdream_MainActivity_nativeHeight(JNIEnv *, jclass) {
 }
 extern "C" JNIEXPORT void JNICALL
 Java_ai_dreamslate_superdream_MainActivity_nativeClose(JNIEnv *, jclass) {
-    std::lock_guard<std::mutex> lock(coreMutex); gameClose(); framePixels.clear();
+    std::lock_guard<std::mutex> lock(coreMutex); gameClose();
 }

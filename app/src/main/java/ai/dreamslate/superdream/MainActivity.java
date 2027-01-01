@@ -43,12 +43,13 @@ public final class MainActivity extends Activity {
     private File activeRom;
     private int[] framePixels;
     private Bitmap frameBitmap;
+    private EnhancedFieldView enhancedView;
 
     static { System.loadLibrary("superdream_native"); }
     private static native int nativeBoot(String rom, String save);
     private static native void nativeStep(int buttons);
     private static native boolean nativeCopyFrame(int[] destination);
-    private static native boolean nativeReadEmeraldField(int[] destination);
+    static native boolean nativeReadEmeraldField(int[] destination);
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();
@@ -491,8 +492,25 @@ public final class MainActivity extends Activity {
         frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(10, 10, 10, 10); root.setBackgroundColor(Color.rgb(15, 12, 28));
+        FrameLayout display = new FrameLayout(this);
         screen = new ImageView(this); screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        root.addView(screen, new LinearLayout.LayoutParams(-1, 0, 1));
+        display.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        enhancedView = new EnhancedFieldView(this);
+        enhancedView.setVisibility(View.GONE);
+        display.addView(enhancedView, new FrameLayout.LayoutParams(-1, -1));
+        Button mode = button("SWITCH TO ENHANCED 3D");
+        mode.setTextSize(12);
+        mode.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 112, 105)));
+        root.addView(mode, new LinearLayout.LayoutParams(-1, dp(42)));
+        mode.setOnClickListener(v -> {
+            boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
+            enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
+            screen.setVisibility(useEnhanced ? View.GONE : View.VISIBLE);
+            if (useEnhanced) enhancedView.resume();
+            else enhancedView.pause();
+            mode.setText(useEnhanced ? "SWITCH TO CLASSIC" : "SWITCH TO ENHANCED 3D");
+        });
+        root.addView(display, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(dp(12), dp(4), dp(12), dp(4));
@@ -523,9 +541,11 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!playing) return;
                 nativeStep(buttons);
-                if (nativeCopyFrame(framePixels)) {
-                    frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
-                    screen.setImageBitmap(frameBitmap);
+                if (enhancedView == null || enhancedView.getVisibility() != View.VISIBLE) {
+                    if (nativeCopyFrame(framePixels)) {
+                        frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
+                        screen.setImageBitmap(frameBitmap);
+                    }
                 }
                 handler.postDelayed(this, 16);
             }
@@ -560,10 +580,12 @@ public final class MainActivity extends Activity {
 
     private void stopGame() {
         playing = false; if (frameLoop != null) handler.removeCallbacks(frameLoop);
+        if (enhancedView != null) enhancedView.pause();
+        enhancedView = null;
         nativeClose(); activeRom = null; framePixels = null; frameBitmap = null; showLibrary();
     }
     @Override public void onBackPressed() { if (playing) stopGame(); else super.onBackPressed(); }
-    @Override protected void onPause() { if (playing) { buttons = 0; if (frameLoop != null) handler.removeCallbacks(frameLoop); } super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (playing && frameLoop != null) handler.post(frameLoop); }
+    @Override protected void onPause() { if (playing) { buttons = 0; if (frameLoop != null) handler.removeCallbacks(frameLoop); if (enhancedView != null) enhancedView.pause(); } super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (playing && frameLoop != null) { handler.post(frameLoop); if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE) enhancedView.resume(); } }
     @Override protected void onDestroy() { if (playing) { playing = false; handler.removeCallbacks(frameLoop); nativeClose(); } super.onDestroy(); }
 }

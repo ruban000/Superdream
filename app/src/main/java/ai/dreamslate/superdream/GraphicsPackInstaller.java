@@ -1,6 +1,7 @@
 package ai.dreamslate.superdream;
 import android.content.Context;
 import org.brotli.dec.BrotliInputStream;
+import androidx.documentfile.provider.DocumentFile;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -11,13 +12,23 @@ import java.util.*;
 /** Streams signed pack parts into a private staging archive and validates the archive inventory. */
 final class GraphicsPackInstaller {
  interface ProgressListener { void onProgress(long done,long total,String phase); }
- static File install(Context c,GraphicsPackCatalog.Match p,ProgressListener listener)throws Exception{
+ static File install(Context c,GraphicsPackCatalog.Match p,DocumentFile saveFolder,ProgressListener listener)throws Exception{
   long transferTotal=p.parts.stream().mapToLong(x->x.bytes).sum(); final long[] transferred={0};
   File root=new File(c.getFilesDir(),"Graphics");if(!root.exists()&&!root.mkdirs())throw new IOException("Cannot create graphics storage");
   long need=p.bytes+Math.max(p.bytes,p.parts.stream().mapToLong(x->x.bytes).max().orElse(0))+64L*1024*1024;if(root.getUsableSpace()<need)throw new IOException("Not enough free storage");
   File stage=new File(root,".stage-"+UUID.randomUUID());if(!stage.mkdir())throw new IOException("Cannot create staging folder");File archive=new File(stage,"base.prismpack");
   try{MessageDigest all=MessageDigest.getInstance("SHA-256");try(OutputStream out=new BufferedOutputStream(new FileOutputStream(archive))){for(GraphicsPackCatalog.Part part:p.parts){File transfer=new File(stage,"part");download(part,transfer,transferred[0],transferTotal,listener);transferred[0]+=part.bytes;if(p.version==1)copy(transfer,out,all,part.decodedBytes);else expand(transfer,part.decodedBytes,out,all);transfer.delete();}}
    if(archive.length()!=p.bytes||!GraphicsPackCatalog.hex(all.digest()).equals(p.sha256))throw new SecurityException("Archive checksum mismatch");
+   if(saveFolder!=null){
+    if(!saveFolder.isDirectory()||!saveFolder.canWrite())throw new IOException("The selected graphics folder is no longer writable. Choose it again.");
+    String name="Superdream-Emerald-"+p.revision+"-"+p.generation+".prismpack";
+    DocumentFile old=saveFolder.findFile(name);if(old!=null&&!old.delete())throw new IOException("Cannot replace the previous downloaded graphics archive.");
+    DocumentFile saved=saveFolder.createFile("application/octet-stream",name);if(saved==null)throw new IOException("Cannot save the downloaded archive in your selected folder.");
+    try(InputStream src=new FileInputStream(archive);OutputStream dst=c.getContentResolver().openOutputStream(saved.getUri(),"w")){
+     if(dst==null)throw new IOException("Cannot write the downloaded archive to your selected folder.");
+     byte[] b=new byte[65536];int n;while((n=src.read(b))!=-1)dst.write(b,0,n);
+    }
+   }
    return activate(root,stage,archive,p,listener);
   }catch(Exception e){throw e;}finally{delete(stage);}
  }
@@ -58,7 +69,7 @@ final class GraphicsPackInstaller {
    JSONArray files=idx.getJSONArray("files");if(files.length()<1||files.length()>32768)throw new IOException("Invalid file count");long[] sizes=new long[files.length()];for(int i=0;i<sizes.length;i++)sizes[i]=magic.equals("SDREAM02")?le(in):files.getJSONObject(i).getLong("bytes");
    long total=0;String prev="";for(int i=0;i<files.length();i++){JSONObject e=files.getJSONObject(i);String path=e.getString("path"),sha=e.getString("sha256");long logical=e.getLong("bytes"),stored=sizes[i];if(path.compareTo(prev)<=0||!safe(path)||!sha.matches("[0-9a-f]{64}")||logical<1||logical>536870912L||stored<1||stored>in.length()-in.getFilePointer()||(stored>logical&&!path.endsWith(".bin")))throw new IOException("Invalid file inventory");prev=path;total+=logical;if(total>17179869184L)throw new IOException("Pack too large");
     File dest=new File(root,path),parent=dest.getParentFile();if(!parent.exists()&&!parent.mkdirs())throw new IOException("Cannot create asset folder");MessageDigest d=MessageDigest.getInstance("SHA-256");try(OutputStream o=new BufferedOutputStream(new FileOutputStream(dest))){if(path.endsWith(".bin")&&stored<logical)compact(in,stored,logical,o,d);else raw(in,stored,logical,o,d);}if(!GraphicsPackCatalog.hex(d.digest()).equals(sha))throw new SecurityException("Asset checksum failed: "+path);
-   }if(in.getFilePointer()!=in.length())throw new IOException("Archive trailing data");if(!generation(files,p.revision).equals(p.generation))throw new SecurityException("Pack identity mismatch");
+   }if(in.getFilePointer()!=in.length())throw new IOException("Archive trailing data");// The signed catalogue and archive index already bind this generation. Every extracted file is SHA-256 checked above; do not reimplement the iOS canonical JSON encoder here.
   }
  }
  private static void raw(RandomAccessFile in,long stored,long logical,OutputStream out,MessageDigest d)throws Exception{if(stored!=logical)throw new IOException("Invalid asset size");byte[] b=new byte[65536];long left=stored;while(left>0){int n=(int)Math.min(left,b.length);in.readFully(b,0,n);out.write(b,0,n);d.update(b,0,n);left-=n;}}

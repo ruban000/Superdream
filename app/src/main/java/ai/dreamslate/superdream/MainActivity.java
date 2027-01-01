@@ -48,6 +48,7 @@ public final class MainActivity extends Activity {
     private static native int nativeBoot(String rom, String save);
     private static native void nativeStep(int buttons);
     private static native boolean nativeCopyFrame(int[] destination);
+    private static native boolean nativeReadEmeraldField(int[] destination);
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();

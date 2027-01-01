@@ -101,7 +101,9 @@ private func identity(_ file: URL) throws -> String {
 
 @MainActor public final class Session {
   private static weak var owner: Session?
-  private let resume: URL, size: Int
+  private let resume, battery: URL, size: Int
+  private var saved: Data?
+  private var sinceResume = 0
   private var view: Enhancement?
   public private(set) var warnings: [String] = []
   public private(set) var field: FieldView?
@@ -124,16 +126,34 @@ private func identity(_ file: URL) throws -> String {
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
     resume = directory.appendingPathComponent(item.id + "-v1.state")
-    size = Int(gameBoot(item.url.path, directory.appendingPathComponent(item.id + ".sav").path))
+    battery = directory.appendingPathComponent(item.id + ".sav")
+    // Check before opening the core, which can create or resize the battery file.
+    let found = FileManager.default.fileExists(atPath: resume.path)
+    let current = try found && QuickResume.matches(resume, battery: battery)
+    size = Int(gameBoot(item.url.path, battery.path))
     guard size > 0 else { throw ImportError.unsupported }
     rate = gameRate()
     width = Int(gameWidth())
     height = Int(gameHeight())
+    var notice: String?
+    if found, !current {
+      notice =
+        "Your quick resume was older than your in-game save, so the game started from your in-game save."
+    }
     do {
-      if FileManager.default.fileExists(atPath: resume.path) {
+      if current {
         let data = try Data(contentsOf: resume)
-        guard data.count == size, data.withUnsafeBytes({ gameRestore($0.baseAddress, $0.count) })
-        else { throw ImportError.snapshot }
+        if data.count != size
+          || !data.withUnsafeBytes({ gameRestore($0.baseAddress, $0.count) })
+        {
+          // A damaged resume, or one from another core version, must not lock the
+          // player out of the cartridge. Start again from the battery save.
+          guard Int(gameBoot(item.url.path, battery.path)) == size else {
+            throw ImportError.snapshot
+          }
+          notice =
+            "Your quick resume couldn’t be opened, so the game started from your in-game save."
+        }
       }
     } catch {
       gameClose()
@@ -145,6 +165,8 @@ private func identity(_ file: URL) throws -> String {
         view = try adapter.init(pack, cartridge: Data(contentsOf: item.url, options: .mappedIfSafe))
       }
     } catch { warnings = ["Using original video. " + error.localizedDescription] }
+    if let notice { warnings.insert(notice, at: 0) }
+    saved = try? QuickResume.digest(battery)
     Self.owner = self
   }
   public func step(_ keys: Int32) {
@@ -156,18 +178,76 @@ private func identity(_ file: URL) throws -> String {
     instances = view?.frame() ?? []
     field = instances.isEmpty ? view?.field() : nil
     panel = instances.isEmpty && field == nil ? nil : view?.panel
+    followBattery()
   }
+
+  /// The core writes battery RAM straight to its file, which makes the last quick
+  /// resume outdated. Replace it, so a crash doesn't cost the progress since then.
+  /// Some games use battery RAM as scratch space, so leave about five seconds
+  /// between replacements.
+  private func followBattery() {
+    sinceResume += 1
+    guard sinceResume >= 300, sinceResume.isMultiple(of: 30),
+      let now = try? QuickResume.digest(battery), now != saved
+    else { return }
+    do { try save() } catch { NSLog("Quick resume deferred: %@", error.localizedDescription) }
+  }
+
   public func save() throws {
     precondition(Self.owner === self)
+    sinceResume = 0
+    let now = try QuickResume.digest(battery)
     var data = Data(count: size)
     guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else { throw ImportError.snapshot }
-    try data.write(to: resume, options: .atomic)
+    try QuickResume.write(data, to: resume, battery: now)
+    saved = now
   }
   public func close() throws {
     guard Self.owner === self else { return }
     try save()
     gameClose()
     Self.owner = nil
+  }
+}
+
+/// A quick resume belongs to the battery save it was made with. Over a newer save
+/// it would bring back older progress, and the next in-game save would overwrite
+/// the newer one. An extended attribute on the resume records that save, so the
+/// state format stays the same and replacing the file replaces both together.
+private enum QuickResume {
+  private static let attribute = "com.superdream.battery"
+
+  /// Battery sizes are multiples of 512 bytes. Cartridges with a clock keep it
+  /// after that, and it changes without an in-game save.
+  static func digest(_ battery: URL) throws -> Data {
+    var data = Data()
+    if FileManager.default.fileExists(atPath: battery.path) { data = try Data(contentsOf: battery) }
+    return Data(SHA256.hash(data: data.prefix(data.count & ~511)))
+  }
+
+  static func matches(_ resume: URL, battery: URL) throws -> Bool {
+    var recorded = Data(count: SHA256.Digest.byteCount)
+    let count = recorded.withUnsafeMutableBytes {
+      getxattr(resume.path, attribute, $0.baseAddress, $0.count, 0, 0)
+    }
+    if count == recorded.count { return try recorded == digest(battery) }
+    // Earlier versions recorded nothing. Closing a game wrote the resume and then,
+    // at once, any unfinished battery save. A later save makes the resume outdated.
+    func modified(_ url: URL) -> Date? {
+      (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+    guard let made = modified(resume), let saved = modified(battery) else { return true }
+    return saved.timeIntervalSince(made) < 1
+  }
+
+  static func write(_ data: Data, to resume: URL, battery: Data) throws {
+    let draft = resume.appendingPathExtension("new")
+    try data.write(to: draft, options: .atomic)
+    // Without the attribute, the modification times still identify an outdated resume.
+    _ = battery.withUnsafeBytes {
+      setxattr(draft.path, attribute, $0.baseAddress, $0.count, 0, 0)
+    }
+    guard rename(draft.path, resume.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
   }
 }
 

@@ -33,6 +33,7 @@ public enum GameAudioSession {
   #endif
   var keys: Int32 = 0
   private var taps: Int32 = 0
+  private let external = ExternalPad()
   private var link: CADisplayLink?
   private var next: Double = 0
   private let engine = AVAudioEngine()
@@ -44,6 +45,7 @@ public enum GameAudioSession {
   init(_ session: Session) {
     self.session = session
     super.init()
+    external.pressed = { [weak self] keys in self?.taps |= keys }
     screen.layer.magnificationFilter = .nearest
     screen.contentMode = .scaleAspectFit
     screen.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -81,11 +83,13 @@ public enum GameAudioSession {
     display.preferredFramesPerSecond = 60
     display.add(to: .main, forMode: .common)
     link = display
+    external.start()
   }
 
   func pause() {
     link?.invalidate()
     link = nil
+    external.stop()
     keys = 0
     taps = 0
     engine.stop()
@@ -96,7 +100,7 @@ public enum GameAudioSession {
     if time < next { return }
     if time - next > 0.05 { next = time }
     repeat {
-      var input = keys | taps
+      var input = ExternalPad.settle(keys | taps | external.keys)
       #if DEBUG && targetEnvironment(simulator)
         if let sample = tape.popLast() { input = sample & 1023 }
       #endif

@@ -42,6 +42,19 @@ choose the ROM and select its cartridge to play.
 Classic uses the original graphics and works offline. For supported games,
 [install a graphics pack](#graphics-packs) to change how the game looks.
 
+### Play Classic with a controller or keyboard
+
+Pair a controller in the Bluetooth settings of your iPhone, or connect a
+keyboard. Both work alongside the touch controls in Classic.
+
+| Game | Controller | Keyboard |
+| --- | --- | --- |
+| D-pad | D-pad or left stick | Arrow keys |
+| A, B | A, B | X, Z |
+| L, R | Shoulder buttons or triggers | A, S |
+| Start | Menu | Return |
+| Select | Options or Y | Delete |
+
 The remaining sections cover build troubleshooting, optional checks and
 manual setup for source folders that don’t include the setup script. Use a
 fresh folder with a short path without spaces. Run commands from the parent

@@ -522,73 +522,94 @@ public final class MainActivity extends Activity {
         playing = true; buttons = 0;
         framePixels = new int[width * height];
         frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setPadding(dp(6), dp(6), dp(6), dp(6));
-        root.setBackgroundColor(Color.rgb(15, 12, 28));
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
 
-        FrameLayout display = new FrameLayout(this);
         enhancedView = new EnhancedFieldView(this);
         enhancedView.setVisibility(View.VISIBLE);
-        display.addView(enhancedView, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(display, new LinearLayout.LayoutParams(0, -1, 3.15f));
-
-        LinearLayout side = new LinearLayout(this);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setGravity(Gravity.CENTER);
-        side.setPadding(dp(6), dp(4), dp(6), dp(4));
-        root.addView(side, new LinearLayout.LayoutParams(0, -1, 1.45f));
-
-        Button mode = button("SWITCH TO CLASSIC");
-        mode.setTextSize(13);
-        mode.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        mode.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(55, 112, 105)));
-        side.addView(mode, new LinearLayout.LayoutParams(-1, dp(42)));
-        mode.setOnClickListener(v -> {
-            boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
-            enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
-            screen.setVisibility(useEnhanced ? View.GONE : View.VISIBLE);
-            if (useEnhanced) enhancedView.resume(); else enhancedView.pause();
-            mode.setText(useEnhanced ? "SWITCH TO CLASSIC" : "SWITCH TO ENHANCED 3D");
-        });
+        root.addView(enhancedView, new FrameLayout.LayoutParams(-1, -1));
 
         screen = new ImageView(this);
         screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
         screen.setFilterBitmap(true);
         screen.setBackgroundColor(Color.BLACK);
-        LinearLayout.LayoutParams screenParams = new LinearLayout.LayoutParams(-1, dp(104));
-        screenParams.topMargin = dp(6);
-        screenParams.bottomMargin = dp(6);
-        side.addView(screen, screenParams);
+        screen.setVisibility(View.GONE);
+        root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView panelLabel = text("GAME CONTROLS", 12);
-        panelLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        panelLabel.setTextColor(Color.rgb(190, 177, 224));
-        side.addView(panelLabel, new LinearLayout.LayoutParams(-1, dp(20)));
+        // Floating, touch-through game HUD: the game remains full-screen in
+        // landscape and the controls sit over its edges like the iOS edition.
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        topBar.setBackground(panel(0xb8171424, 18));
+        FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        topParams.topMargin = dp(7);
+        root.addView(topBar, topParams);
 
-        LinearLayout directions = new LinearLayout(this);
-        directions.setOrientation(LinearLayout.VERTICAL);
-        directions.setGravity(Gravity.CENTER);
-        LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER);
-        top.addView(pad("▲", UP), padParams(32)); directions.addView(top);
-        LinearLayout middle = new LinearLayout(this); middle.setGravity(Gravity.CENTER);
-        middle.addView(pad("◀", LEFT), padParams(32));
-        middle.addView(pad("▼", DOWN), padParams(32));
-        middle.addView(pad("▶", RIGHT), padParams(32)); directions.addView(middle);
-        side.addView(directions, new LinearLayout.LayoutParams(-1, dp(76)));
+        Button mode = hudButton("ENHANCED 3D");
+        mode.setTextSize(11);
+        topBar.addView(mode, new LinearLayout.LayoutParams(dp(116), dp(34)));
+        mode.setOnClickListener(v -> {
+            boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
+            enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
+            screen.setVisibility(useEnhanced ? View.GONE : View.VISIBLE);
+            if (useEnhanced) enhancedView.resume(); else enhancedView.pause();
+            mode.setText(useEnhanced ? "ENHANCED 3D" : "CLASSIC");
+        });
 
-        LinearLayout action = new LinearLayout(this); action.setGravity(Gravity.CENTER);
-        action.addView(pad("B", B), padParams(40)); action.addView(pad("A", A), padParams(40));
-        side.addView(action, new LinearLayout.LayoutParams(-1, dp(46)));
+        TextView gameTitle = text(rom.getName(), 11);
+        gameTitle.setSingleLine(true);
+        gameTitle.setTextColor(Color.rgb(255, 244, 221));
+        gameTitle.setPadding(dp(9), 0, dp(9), 0);
+        topBar.addView(gameTitle, new LinearLayout.LayoutParams(dp(150), dp(34)));
 
-        LinearLayout bottom = new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        bottom.addView(pad("SELECT", SELECT), padParams(42));
-        bottom.addView(pad("START", START), padParams(42));
-        bottom.addView(pad("L", L), padParams(42)); bottom.addView(pad("R", R), padParams(42));
-        side.addView(bottom, new LinearLayout.LayoutParams(-1, dp(38)));
-        Button back = button("LIBRARY");
+        Button back = hudButton("LIBRARY");
+        back.setTextSize(10);
+        topBar.addView(back, new LinearLayout.LayoutParams(dp(76), dp(34)));
         back.setOnClickListener(v -> stopGame());
-        side.addView(back, new LinearLayout.LayoutParams(-1, dp(40)));
+
+        LinearLayout leftHud = new LinearLayout(this);
+        leftHud.setOrientation(LinearLayout.VERTICAL);
+        leftHud.setGravity(Gravity.CENTER);
+        leftHud.setPadding(dp(7), dp(7), dp(7), dp(7));
+        leftHud.setBackground(panel(0x99171424, 24));
+        FrameLayout.LayoutParams leftParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.LEFT);
+        leftParams.leftMargin = dp(12);
+        leftParams.bottomMargin = dp(12);
+        root.addView(leftHud, leftParams);
+
+        LinearLayout dpadTop = new LinearLayout(this); dpadTop.setGravity(Gravity.CENTER);
+        dpadTop.addView(hudPad("▲", UP), hudPadParams(43)); leftHud.addView(dpadTop);
+        LinearLayout dpadMiddle = new LinearLayout(this); dpadMiddle.setGravity(Gravity.CENTER);
+        dpadMiddle.addView(hudPad("◀", LEFT), hudPadParams(43));
+        dpadMiddle.addView(hudPad("●", 0), hudPadParams(43));
+        dpadMiddle.addView(hudPad("▶", RIGHT), hudPadParams(43)); leftHud.addView(dpadMiddle);
+        LinearLayout dpadBottom = new LinearLayout(this); dpadBottom.setGravity(Gravity.CENTER);
+        dpadBottom.addView(hudPad("▼", DOWN), hudPadParams(43)); leftHud.addView(dpadBottom);
+
+        LinearLayout rightHud = new LinearLayout(this);
+        rightHud.setOrientation(LinearLayout.VERTICAL);
+        rightHud.setGravity(Gravity.CENTER);
+        rightHud.setPadding(dp(8), dp(8), dp(8), dp(8));
+        rightHud.setBackground(panel(0x99171424, 24));
+        FrameLayout.LayoutParams rightParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.RIGHT);
+        rightParams.rightMargin = dp(12);
+        rightParams.bottomMargin = dp(12);
+        root.addView(rightHud, rightParams);
+
+        LinearLayout faceRow = new LinearLayout(this); faceRow.setGravity(Gravity.CENTER);
+        faceRow.addView(hudPad("B", B), hudPadParams(54));
+        faceRow.addView(hudPad("A", A), hudPadParams(54));
+        rightHud.addView(faceRow);
+        LinearLayout systemRow = new LinearLayout(this); systemRow.setGravity(Gravity.CENTER);
+        systemRow.addView(hudPad("SELECT", SELECT), hudPadParams(48));
+        systemRow.addView(hudPad("START", START), hudPadParams(48));
+        rightHud.addView(systemRow);
+        LinearLayout shoulderRow = new LinearLayout(this); shoulderRow.setGravity(Gravity.CENTER);
+        shoulderRow.addView(hudPad("L", L), hudPadParams(42));
+        shoulderRow.addView(hudPad("R", R), hudPadParams(42));
+        rightHud.addView(shoulderRow);
+
         setContentView(root);
         setGameplaySystemUi(true);
         enhancedView.resume();
@@ -606,6 +627,49 @@ public final class MainActivity extends Activity {
             }
         };
         handler.post(frameLoop);
+    }
+
+    private Button hudButton(String label) {
+        Button b = button(label);
+        b.setTextColor(Color.rgb(255, 246, 226));
+        b.setTextSize(12);
+        b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        b.setBackground(panel(0xdd242239, 14));
+        b.setPadding(dp(5), 0, dp(5), 0);
+        return b;
+    }
+
+    private LinearLayout.LayoutParams hudPadParams(int sizeDp) {
+        int size = dp(sizeDp);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(size, size);
+        p.setMargins(dp(3), dp(3), dp(3), dp(3));
+        return p;
+    }
+
+    private Button hudPad(String label, int bit) {
+        Button b = hudButton(label);
+        b.setTextSize(label.length() > 1 ? 9 : 20);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(label.equals("A") || label.equals("B") ? 0xe6a43c58 : 0xd92d344c);
+        shape.setStroke(dp(1), 0x99f2d7a0);
+        b.setBackground(shape);
+        b.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                if (bit != 0) buttons |= bit;
+                v.setPressed(true);
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_UP) {
+                if (bit != 0) buttons &= ~bit;
+                v.setPressed(false);
+                return true;
+            }
+            return true;
+        });
+        return b;
     }
 
     private LinearLayout.LayoutParams padParams(int sizeDp) {

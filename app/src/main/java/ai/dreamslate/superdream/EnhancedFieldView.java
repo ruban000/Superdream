@@ -111,10 +111,6 @@ final class EnhancedFieldView extends FrameLayout {
                 return;
             }
             int map = snapshot[3];
-            if (map <= 0) {
-                setStatus("Enter an outdoor Emerald map to load its 3D scene");
-                return;
-            }
             float px = 10f, pz = 10f;
             int actors = Math.min(16, Math.max(0, snapshot[7] >>> 16));
             for (int i = 0; i < actors; i++) {

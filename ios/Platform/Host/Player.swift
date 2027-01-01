@@ -1,4 +1,5 @@
 import AVFAudio
+import GameController
 import PlatformKit
 import SwiftUI
 
@@ -84,6 +85,7 @@ public enum GameAudioSession {
   }
 
   func pause() {
+    setControllerAwake(false)
     link?.invalidate()
     link = nil
     keys = 0
@@ -91,12 +93,58 @@ public enum GameAudioSession {
     engine.stop()
   }
 
+  private var ownsIdleTimer = false
+  private func setControllerAwake(_ connected: Bool) {
+    if connected && !UIApplication.shared.isIdleTimerDisabled {
+      UIApplication.shared.isIdleTimerDisabled = true
+      ownsIdleTimer = true
+    } else if !connected && ownsIdleTimer {
+      UIApplication.shared.isIdleTimerDisabled = false
+      ownsIdleTimer = false
+    }
+  }
+
+  private static let keyboardMap: [(GCKeyCode, Int32)] = [
+    (.keyX, 1), (.keyZ, 2), (.deleteOrBackspace, 4), (.returnOrEnter, 8),
+    (.rightArrow, 16), (.leftArrow, 32), (.upArrow, 64), (.downArrow, 128),
+    (.keyS, 256), (.keyA, 512)
+  ]
+
+  // Sample held buttons separately so disconnects never clear a touch or leave a key held.
+  private func hardwareInput() -> Int32 {
+    var mask: Int32 = 0
+    var connected = false
+    for controller in GCController.controllers() {
+      guard let pad = controller.extendedGamepad else { continue }
+      connected = true
+      if pad.buttonA.isPressed { mask |= 1 }
+      if pad.buttonB.isPressed { mask |= 2 }
+      if pad.buttonOptions?.isPressed == true || pad.buttonY.isPressed { mask |= 4 }
+      if pad.buttonMenu.isPressed { mask |= 8 }
+      let stick = pad.leftThumbstick
+      if pad.dpad.right.isPressed || stick.xAxis.value > 0.4 { mask |= 16 }
+      if pad.dpad.left.isPressed || stick.xAxis.value < -0.4 { mask |= 32 }
+      if pad.dpad.up.isPressed || stick.yAxis.value > 0.4 { mask |= 64 }
+      if pad.dpad.down.isPressed || stick.yAxis.value < -0.4 { mask |= 128 }
+      if pad.rightShoulder.isPressed || pad.rightTrigger.isPressed { mask |= 256 }
+      if pad.leftShoulder.isPressed || pad.leftTrigger.isPressed { mask |= 512 }
+    }
+    setControllerAwake(connected)
+    if let keyboard = GCKeyboard.coalesced?.keyboardInput {
+      for (key, bit) in Self.keyboardMap where keyboard.button(forKeyCode: key)?.isPressed == true {
+        mask |= bit
+      }
+    }
+    return mask
+  }
+
   @objc private func draw(_ display: CADisplayLink) {
     let time = display.targetTimestamp
     if time < next { return }
+    let hardware = hardwareInput()
     if time - next > 0.05 { next = time }
     repeat {
-      var input = keys | taps
+      var input = keys | taps | hardware
       #if DEBUG && targetEnvironment(simulator)
         if let sample = tape.popLast() { input = sample & 1023 }
       #endif

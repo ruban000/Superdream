@@ -5509,12 +5509,12 @@
     },
     "app/build.gradle": {
       "license": "MIT",
-      "sha256": "a63b6236bddebf5216538952fe2d0d64df93b48140c239aea9503af3589138ed",
+      "sha256": "4f0732385d61a57ba9c51da3cd4f354378539ec367a797d0fd0335004da6dd57",
       "source": "app/build.gradle"
     },
     "app/src/main/AndroidManifest.xml": {
       "license": "MIT",
-      "sha256": "2a9afa2fca6bb31b03e567f5065c05d017a3e6c276e2be89e38eb1f3def135cb",
+      "sha256": "363d8404b9a0eb32f3e98f07b9b5eee8526d39804e73c175493ce8f66e995df6",
       "source": "app/src/main/AndroidManifest.xml"
     },
     "app/src/main/cpp/CMakeLists.txt": {
@@ -5529,13 +5529,18 @@
     },
     "app/src/main/java/ai/dreamslate/superdream/MainActivity.java": {
       "license": "MIT",
-      "sha256": "223bc041418339db851bc625b61a4a93a7867a13e84e83e877f2084dae71c6ed",
+      "sha256": "bbc464bf1d192b5b3f0e8b6ebe98454b8b59af0e91474ac92c861cbe3d2f095e",
       "source": "app/src/main/java/ai/dreamslate/superdream/MainActivity.java"
     },
     "ANDROID_PORT.md": {
       "license": "MIT",
       "sha256": "af483c6cb2122e3551740b0be05addaa971a6069594f6c8c1d823dbca2a03926",
       "source": "ANDROID_PORT.md"
+    },
+    "app/src/main/java/ai/dreamslate/superdream/ModelPreviewActivity.java": {
+      "license": "MIT",
+      "source": "app/src/main/java/ai/dreamslate/superdream/ModelPreviewActivity.java",
+      "sha256": "9d55d05710f39252f96c744046e2906bf6795fadcedfee8be3d7871ac04ab457"
     }
   },
   "inventory": {

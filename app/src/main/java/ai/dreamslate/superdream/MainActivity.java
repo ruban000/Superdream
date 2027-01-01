@@ -247,50 +247,20 @@ public final class MainActivity extends Activity {
 
 
     private void checkEmeraldGraphics(Button source) {
-        File[] games = findGames();
-        if (games.length == 0) {
-            Toast.makeText(this, "Import Pokémon Emerald first.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        source.setEnabled(false);
-        source.setText("CHECKING SIGNED GRAPHICS CATALOGUE…");
-        new Thread(() -> {
-            String message;
-            try {
-                GraphicsPackCatalog.Match match = null;
-                File matchedRom = null;
-                for (File game : games) {
-                    if (!game.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")) continue;
-                    String digest = GraphicsPackCatalog.sha1(game);
-                    if ("f3ae088181bf583e55daf962a92bb46f4f1d07b7".equals(digest)) {
-                        matchedRom = game;
-                        match = GraphicsPackCatalog.lookup(digest);
-                        break;
-                    }
+        File[] games=findGames(); if(games.length==0){Toast.makeText(this,"Import Pokémon Emerald first.",Toast.LENGTH_LONG).show();return;}
+        source.setEnabled(false);source.setText("VERIFYING & INSTALLING…");
+        new Thread(()->{String message;
+            try {File rom=null;for(File f:games)if(f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".gba")&&GraphicsPackCatalog.ROM.equals(GraphicsPackCatalog.sha1(f))){rom=f;break;}
+                if(rom==null)throw new IllegalStateException("Enhanced graphics require the unmodified English revision 0 Pokémon Emerald ROM.");
+                if(GraphicsPackInstaller.installed(this,GraphicsPackCatalog.ROM))message="The verified Emerald graphics pack is already installed.";
+                else {GraphicsPackCatalog.Match m=GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);if(m==null)throw new IllegalStateException("No matching public graphics pack is available.");
+                    if(!GraphicsPackCatalog.isUnmeteredWifi(this))throw new IllegalStateException("Connect to unmetered Wi-Fi, then retry. Downloads are restricted to unmetered Wi-Fi.");
+                    File installed=GraphicsPackInstaller.install(this,m);
+                    message="Graphics pack downloaded, checksum-verified, extracted and installed in "+installed.getName()+". The Android 3D gameplay renderer is still being connected; Classic mode remains unchanged.";
                 }
-                if (matchedRom == null) {
-                    message = "No supported Pokémon Emerald ROM found. Enhanced graphics require the unmodified English revision 0 ROM.";
-                } else if (match == null) {
-                    message = "Your Emerald ROM is supported, but no matching public graphics pack is listed yet.";
-                } else {
-                    message = "Verified Emerald graphics pack found. Version " + match.graphicsVersion
-                            + " · " + match.partCount + " download parts · " + readableSize(match.bytes)
-                            + ". Pack installation is the next Android step; Classic gameplay is unchanged.";
-                }
-            } catch (Exception e) {
-                message = "Graphics check failed: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-            }
-            final String result = message;
-            handler.post(() -> {
-                source.setEnabled(true);
-                source.setText("CHECK EMERALD 3D GRAPHICS PACK");
-                new android.app.AlertDialog.Builder(MainActivity.this)
-                        .setTitle("Emerald enhancements")
-                        .setMessage(result)
-                        .setPositiveButton("OK", null)
-                        .show();
-            });
-        }, "superdream-graphics-check").start();
+            }catch(Exception e){message="Graphics installation failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+            final String result=message;handler.post(()->{source.setEnabled(true);source.setText("CHECK / INSTALL EMERALD 3D GRAPHICS");new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Emerald enhancements").setMessage(result).setPositiveButton("OK",null).show();});
+        },"superdream-graphics-install").start();
     }
 
     private void pickModel() {

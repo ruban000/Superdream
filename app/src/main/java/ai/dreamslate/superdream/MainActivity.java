@@ -534,7 +534,13 @@ public final class MainActivity extends Activity {
         mode.setOnClickListener(v -> {
             boolean useEnhanced = enhancedView.getVisibility() != View.VISIBLE;
             enhancedView.setVisibility(useEnhanced ? View.VISIBLE : View.GONE);
-            screen.setVisibility(useEnhanced ? View.GONE : View.VISIBLE);
+            screen.setVisibility(View.VISIBLE);
+            FrameLayout.LayoutParams screenParams = useEnhanced
+                    ? new FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM)
+                    : new FrameLayout.LayoutParams(-1, -1);
+            screen.setLayoutParams(screenParams);
+            screen.setBackgroundColor(Color.BLACK);
+            screen.setElevation(useEnhanced ? dp(8) : 0);
             if (useEnhanced) enhancedView.resume();
             else enhancedView.pause();
             mode.setText(useEnhanced ? "SWITCH TO CLASSIC" : "SWITCH TO ENHANCED 3D");

@@ -18,7 +18,26 @@ final class GraphicsPackInstaller {
   File stage=new File(root,".stage-"+UUID.randomUUID());if(!stage.mkdir())throw new IOException("Cannot create staging folder");File archive=new File(stage,"base.prismpack");
   try{MessageDigest all=MessageDigest.getInstance("SHA-256");try(OutputStream out=new BufferedOutputStream(new FileOutputStream(archive))){for(GraphicsPackCatalog.Part part:p.parts){File transfer=new File(stage,"part");download(part,transfer,transferred[0],transferTotal,listener);transferred[0]+=part.bytes;if(p.version==1)copy(transfer,out,all,part.decodedBytes);else expand(transfer,part.decodedBytes,out,all);transfer.delete();}}
    if(archive.length()!=p.bytes||!GraphicsPackCatalog.hex(all.digest()).equals(p.sha256))throw new SecurityException("Archive checksum mismatch");
-   if(listener!=null)listener.onProgress(transferTotal,transferTotal,"Verifying and extracting graphics…");File content=new File(stage,"content");if(!content.mkdir())throw new IOException("Cannot stage content");extract(archive,content,p);
+   return activate(root,stage,archive,p,listener);
+  }catch(Exception e){throw e;}finally{delete(stage);}
+ }
+ static File importArchive(Context c,GraphicsPackCatalog.Match p,InputStream input,ProgressListener listener)throws Exception{
+  File root=new File(c.getFilesDir(),"Graphics");if(!root.exists()&&!root.mkdirs())throw new IOException("Cannot create graphics storage");
+  if(p.bytes>root.getUsableSpace()-64L*1024*1024)throw new IOException("Not enough free storage");
+  File stage=new File(root,".stage-import-"+UUID.randomUUID());if(!stage.mkdir())throw new IOException("Cannot create import staging folder");
+  File archive=new File(stage,"base.prismpack");
+  try {
+   MessageDigest digest=MessageDigest.getInstance("SHA-256");long total=0;
+   try(InputStream in=input;OutputStream out=new BufferedOutputStream(new FileOutputStream(archive))){
+    byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>p.bytes)throw new IOException("Selected archive is larger than the signed graphics pack");digest.update(b,0,n);out.write(b,0,n);if(listener!=null)listener.onProgress(total,p.bytes,"Importing downloaded graphics pack…");}
+   }
+   if(total!=p.bytes||!GraphicsPackCatalog.hex(digest.digest()).equals(p.sha256))throw new SecurityException("Downloaded archive does not match the signed Emerald graphics pack");
+   return activate(root,stage,archive,p,listener);
+  } finally {delete(stage);}
+ }
+ private static File activate(File root,File stage,File archive,GraphicsPackCatalog.Match p,ProgressListener listener)throws Exception{
+   if(listener!=null)listener.onProgress(p.bytes,p.bytes,"Verifying and extracting graphics…");
+   File content=new File(stage,"content");if(!content.mkdir())throw new IOException("Cannot stage content");extract(archive,content,p);
    try(FileWriter w=new FileWriter(new File(content,".superdream-installed"))){w.write(p.revision+"\n"+p.generation+"\n"+p.graphicsVersion+"\n");}
    File target=new File(root,p.revision+"-"+p.generation);if(target.exists())delete(target);if(!content.renameTo(target))throw new IOException("Could not activate graphics pack");return target;
   }catch(Exception e){throw e;}finally{delete(stage);}

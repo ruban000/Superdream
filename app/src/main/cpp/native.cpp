@@ -138,9 +138,9 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldDialogue(JNIEnv *env
     if (word(0x030022c4) != 0x08085e5d || !byte(0x03000f2c) ||
         ((half(0x04000000) & 0x180) != 0x100) || half(0x04000008) != 0x1f08)
         return nullptr;
-    if (word(0x0600f80e) != 0xf203f201 ||
-        word(0x0600f80e + 68) != 0xf195f194 ||
-        word(0x0600f80e + 5*64) != 0xfa03fa01) return nullptr;
+    if (word(0x0600fb80) != 0xf203f201 ||
+        word(0x0600fb80 + 68) != 0xf195f194 ||
+        word(0x0600fb80 + 5*64) != 0xfa03fa01) return nullptr;
     const unsigned begin=0x02021fc4, printer=0x020201b0, cursor=word(printer);
     if (cursor < begin || cursor > begin+1000 || byte(printer+4)!=0 ||
         byte(printer+5)!=1 || byte(printer+28)>6) return nullptr;

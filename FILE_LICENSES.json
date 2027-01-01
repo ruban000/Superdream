@@ -5551,6 +5551,11 @@
       "license": "MIT",
       "source": "app/src/main/java/ai/dreamslate/superdream/GraphicsPackInstaller.java",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "app/src/main/java/ai/dreamslate/superdream/GraphicsPackStorage.java": {
+      "license": "MIT",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source": "app/src/main/java/ai/dreamslate/superdream/GraphicsPackStorage.java"
     }
   },
   "inventory": {

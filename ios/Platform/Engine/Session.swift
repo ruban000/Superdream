@@ -1,5 +1,6 @@
 @_implementationOnly import CartridgeCore
 import CryptoKit
+import Darwin
 import Foundation
 import simd
 
@@ -99,9 +100,53 @@ private func identity(_ file: URL) throws -> String {
   }
 }
 
+/// Keep the raw core state compatible with older readers and portable backups.
+/// The battery stamp belongs to the state inode, so replacing the state drops it.
+public enum QuickResume {
+  private static let key = "com.superdream.battery-sha256"
+
+  private static func stamp(_ battery: URL) throws -> Data {
+    Data(SHA256.hash(data: try Data(contentsOf: battery)))
+  }
+
+  // Check before boot. Opening the core can create or resize the battery.
+  public static func candidate(_ state: URL, battery: URL) throws -> Bool {
+    let fm = FileManager.default
+    guard fm.fileExists(atPath: state.path) else { return false }
+    var expected = Data(count: 32)
+    let count = expected.withUnsafeMutableBytes {
+      getxattr(state.path, key, $0.baseAddress, $0.count, 0, 0)
+    }
+    if count >= 0 {
+      guard count == expected.count, fm.fileExists(atPath: battery.path) else { return false }
+      return try stamp(battery) == expected
+    }
+    let code = errno
+    guard code == ENOATTR || code == ENOTSUP else { return false }
+    // Legacy and restored backups have no stamp.
+    guard fm.fileExists(atPath: battery.path) else { return true }
+    let saved = try fm.attributesOfItem(atPath: battery.path)
+    let paused = try fm.attributesOfItem(atPath: state.path)
+    guard let a = saved[.modificationDate] as? Date, let b = paused[.modificationDate] as? Date else { return false }
+    return a <= b
+  }
+
+  public static func write(_ data: Data, to state: URL, battery: URL) throws {
+    let digest = try stamp(battery)
+    let temp = state.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+    try data.write(to: temp, options: .withoutOverwriting)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let status = digest.withUnsafeBytes {
+      setxattr(temp.path, key, $0.baseAddress, $0.count, 0, 0)
+    }
+    guard status == 0 || errno == ENOTSUP else { throw CocoaError(.fileWriteUnknown) }
+    guard rename(temp.path, state.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+  }
+}
+
 @MainActor public final class Session {
   private static weak var owner: Session?
-  private let resume: URL, size: Int
+  private let resume: URL, battery: URL, size: Int
   private var view: Enhancement?
   public private(set) var warnings: [String] = []
   public private(set) var field: FieldView?
@@ -124,16 +169,20 @@ private func identity(_ file: URL) throws -> String {
   fileprivate init(_ item: Cartridge, directory: URL, store: PackStore?) throws {
     guard Self.owner == nil else { throw ImportError.occupied }
     resume = directory.appendingPathComponent(item.id + "-v1.state")
-    size = Int(gameBoot(item.url.path, directory.appendingPathComponent(item.id + ".sav").path))
+    battery = directory.appendingPathComponent(item.id + ".sav")
+    let restore = try QuickResume.candidate(resume, battery: battery)
+    size = Int(gameBoot(item.url.path, battery.path))
     guard size > 0 else { throw ImportError.unsupported }
     rate = gameRate()
     width = Int(gameWidth())
     height = Int(gameHeight())
     do {
-      if FileManager.default.fileExists(atPath: resume.path) {
+      if restore, try resume.resourceValues(forKeys: [.fileSizeKey]).fileSize == size {
         let data = try Data(contentsOf: resume)
-        guard data.count == size, data.withUnsafeBytes({ gameRestore($0.baseAddress, $0.count) })
-        else { throw ImportError.snapshot }
+        if !data.withUnsafeBytes({ gameRestore($0.baseAddress, $0.count) }) {
+          // loadState can mutate the core before failing. Start clean.
+          guard Int(gameBoot(item.url.path, battery.path)) == size else { throw ImportError.unsupported }
+        }
       }
     } catch {
       gameClose()
@@ -161,7 +210,7 @@ private func identity(_ file: URL) throws -> String {
     precondition(Self.owner === self)
     var data = Data(count: size)
     guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else { throw ImportError.snapshot }
-    try data.write(to: resume, options: .atomic)
+    try QuickResume.write(data, to: resume, battery: battery)
   }
   public func close() throws {
     guard Self.owner === self else { return }

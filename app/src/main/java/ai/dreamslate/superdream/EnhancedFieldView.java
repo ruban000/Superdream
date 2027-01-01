@@ -67,6 +67,7 @@ final class EnhancedFieldView extends FrameLayout {
         private final float[] projection = new float[16], view = new float[16], vp = new float[16];
         private final float[] identity = new float[16];
         private int program, position, normal, color, mvp, loadedMap = Integer.MIN_VALUE;
+        private float loadedPlayerX = Float.NaN, loadedPlayerZ = Float.NaN;
         private List<Mesh> meshes = new ArrayList<>();
         private volatile boolean active = true;
         private TextView status;
@@ -120,7 +121,8 @@ final class EnhancedFieldView extends FrameLayout {
                 int b = 8 + i * 8;
                 if (snapshot[b] == 255) { px = snapshot[b + 1]; pz = snapshot[b + 2]; break; }
             }
-            if (map != loadedMap) loadMap(map, px, pz);
+            if (map != loadedMap || Float.isNaN(loadedPlayerX) ||
+                    Math.abs(px-loadedPlayerX)>20f || Math.abs(pz-loadedPlayerZ)>20f) loadMap(map, px, pz);
             if (meshes.isEmpty()) return;
             Matrix.setLookAtM(view, 0, px + 8.5f, 13.5f, pz + 10.5f, px, 0f, pz, 0f, 1f, 0f);
             Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
@@ -169,6 +171,7 @@ final class EnhancedFieldView extends FrameLayout {
 
         private void loadMap(int id, float playerX, float playerZ) {
             loadedMap = id;
+            loadedPlayerX = playerX; loadedPlayerZ = playerZ;
             meshes = new ArrayList<>();
             try {
                 boolean townOrigin = id == 0x0900;

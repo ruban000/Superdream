@@ -83,17 +83,21 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldField(JNIEnv *env, j
     }
 
     const unsigned save = read->word(0x03005d8c);
-    if (save < 0x02000000 || save > 0x02040000 - 0x1400) return JNI_FALSE;
-    snapshot[3] = static_cast<jint>(read->half(save + 4));
+    if ((save & 3) || save < 0x02000000 || save > 0x02040000 - 0x1400) return JNI_FALSE;
+    const unsigned map = read->half(save + 4);
+    const unsigned group = map & 255;
+    if (group >= 34) return JNI_FALSE;
+    const unsigned table = read->word(0x08486578 + group * 4);
+    if (table < 0x08000000 || table >= 0x09000000) return JNI_FALSE;
+    const unsigned header = read->word(table + (map >> 8) * 4);
+    if (header < 0x08000000 || header >= 0x09000000) return JNI_FALSE;
     const unsigned layout = read->word(0x02037318);
-    if (layout >= 0x08000000 && layout < 0x09000000) {
-        const unsigned width = read->word(layout);
-        const unsigned height = read->word(layout + 4);
-        if (width <= 1024 && height <= 1024) {
-            snapshot[4] = static_cast<jint>(width);
-            snapshot[5] = static_cast<jint>(height);
-        }
-    }
+    if (layout < 0x08000000 || layout >= 0x09000000 || layout != read->word(header)) return JNI_FALSE;
+    const unsigned width = read->word(layout), height = read->word(layout + 4);
+    if (!width || !height || width > 1024 || height > 1024 || (width + 15) * (height + 14) > 10240) return JNI_FALSE;
+    snapshot[3] = static_cast<jint>(map);
+    snapshot[4] = static_cast<jint>(width);
+    snapshot[5] = static_cast<jint>(height);
 
     int count = 0;
     for (unsigned i = 0; i < ACTORS; ++i) {

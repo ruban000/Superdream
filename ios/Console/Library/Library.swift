@@ -1,6 +1,36 @@
 import CryptoKit
+import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+
+enum AppTheme: String, CaseIterable {
+  case violet, lagoon
+  static let key = "appTheme"
+  static var current: Self {
+    Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .violet
+  }
+
+  var sky: [UIColor] {
+    switch self {
+    case .violet:
+      [
+        UIColor(red: 0.21, green: 0.168, blue: 0.355, alpha: 1),
+        UIColor(red: 0.066, green: 0.058, blue: 0.117, alpha: 1),
+        UIColor(red: 0.041, green: 0.039, blue: 0.082, alpha: 1),
+      ]
+    case .lagoon:
+      [
+        UIColor(red: 0.035, green: 0.36, blue: 0.39, alpha: 1),
+        UIColor(red: 0.025, green: 0.12, blue: 0.17, alpha: 1),
+        UIColor(red: 0.015, green: 0.055, blue: 0.09, alpha: 1),
+      ]
+    }
+  }
+
+  var background: LinearGradient {
+    LinearGradient(colors: sky.map { Color($0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+  }
+}
 
 enum ConsoleBrand {
   static let title =
@@ -207,11 +237,7 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
     super.viewDidLoad()
     navigationController?.setNavigationBarHidden(true, animated: false)
     view.backgroundColor = .black
-    sky.colors = [
-      UIColor(red: 0.21, green: 0.168, blue: 0.355, alpha: 1).cgColor,
-      UIColor(red: 0.066, green: 0.058, blue: 0.117, alpha: 1).cgColor,
-      UIColor(red: 0.041, green: 0.039, blue: 0.082, alpha: 1).cgColor,
-    ]
+    sky.colors = AppTheme.current.sky.map(\.cgColor)
     sky.startPoint = CGPoint(x: 0.86, y: 0)
     sky.endPoint = CGPoint(x: 0.33, y: 1)
     view.layer.addSublayer(sky)
@@ -252,7 +278,9 @@ final class Shelf: UIViewController, UITableViewDataSource, UITableViewDelegate,
       settings.addAction(
         UIAction { [weak self] _ in
           guard let self else { return }
-          settings.open(from: self)
+          settings.open(from: self) { [weak self] theme in
+            self?.sky.colors = theme.sky.map(\.cgColor)
+          }
         }, for: .touchUpInside)
     #endif
     for (button, symbol, label) in buttons {

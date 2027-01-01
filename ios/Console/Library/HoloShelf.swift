@@ -10,7 +10,11 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     private let settings = AppSettingsButton()
 
     @objc private func openSettings() {
-      if canTouch { settings.open(from: self) }
+      guard canTouch else { return }
+      settings.open(from: self) { [weak self] theme in
+        self?.applyTheme(theme)
+        self?.updateActions()
+      }
     }
 
     weak var console: ConsoleController?
@@ -111,19 +115,13 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     metal.backgroundColor = UIColor.clear.cgColor
     for v in [backdrop, plate, controls] { view.addSubview(v) }
     controls.isUserInteractionEnabled = false
-    backdrop.backgroundColor = UIColor(red: 0.046, green: 0.034, blue: 0.087, alpha: 1)
     for lamp in [glow, shadow] {
       lamp.type = .radial
       lamp.startPoint = CGPoint(x: 0.5, y: 0.5)
       lamp.endPoint = CGPoint(x: 1, y: 1)
       backdrop.layer.addSublayer(lamp)
     }
-    glow.colors = [
-      UIColor(red: 0.41, green: 0.30, blue: 0.62, alpha: 1).cgColor,
-      UIColor(red: 0.22, green: 0.15, blue: 0.37, alpha: 1).cgColor,
-      UIColor(red: 0.11, green: 0.075, blue: 0.20, alpha: 0.76).cgColor,
-      UIColor(red: 0.06, green: 0.04, blue: 0.12, alpha: 0).cgColor,
-    ]
+    applyTheme(.current)
     glow.locations = [0, 0.4, 0.68, 1]
     shadow.colors = [
       UIColor.black.withAlphaComponent(0.66).cgColor, UIColor.black.withAlphaComponent(0).cgColor,
@@ -137,7 +135,6 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     titleLabel.adjustsFontSizeToFitWidth = true
     titleLabel.accessibilityTraits = .header
     detail.textAlignment = .center
-    detail.textColor = UIColor(red: 0.82, green: 0.78, blue: 0.94, alpha: 0.88)
     detail.font = rounded(15, .medium)
     detail.minimumScaleFactor = 0.8
     detail.adjustsFontSizeToFitWidth = true
@@ -186,6 +183,25 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     }
   }
 
+  private func applyTheme(_ theme: AppTheme) {
+    let lagoon = theme == .lagoon
+    backdrop.backgroundColor = lagoon ? theme.sky.last : UIColor(red: 0.046, green: 0.034, blue: 0.087, alpha: 1)
+    detail.textColor = lagoon
+      ? UIColor(red: 0.76, green: 0.91, blue: 0.94, alpha: 0.88)
+      : UIColor(red: 0.82, green: 0.78, blue: 0.94, alpha: 0.88)
+    glow.colors = lagoon ? [
+      UIColor(red: 0.12, green: 0.64, blue: 0.63, alpha: 1).cgColor,
+      UIColor(red: 0.035, green: 0.36, blue: 0.39, alpha: 1).cgColor,
+      UIColor(red: 0.025, green: 0.17, blue: 0.22, alpha: 0.76).cgColor,
+      UIColor(red: 0.015, green: 0.055, blue: 0.09, alpha: 0).cgColor,
+    ] : [
+      UIColor(red: 0.41, green: 0.30, blue: 0.62, alpha: 1).cgColor,
+      UIColor(red: 0.22, green: 0.15, blue: 0.37, alpha: 1).cgColor,
+      UIColor(red: 0.11, green: 0.075, blue: 0.20, alpha: 0.76).cgColor,
+      UIColor(red: 0.06, green: 0.04, blue: 0.12, alpha: 0).cgColor,
+    ]
+  }
+
   private func rounded(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
     let font = UIFont.systemFont(ofSize: size, weight: weight)
     return UIFont(
@@ -204,7 +220,9 @@ final class HoloShelf: UIViewController, UIDocumentPickerDelegate, SaveShelf {
     }
     config.cornerStyle = .capsule
     if primary {
-      config.baseBackgroundColor = UIColor(red: 0.40, green: 0.22, blue: 0.86, alpha: 1)
+      config.baseBackgroundColor = AppTheme.current == .lagoon
+        ? UIColor(red: 0, green: 0.45, blue: 0.48, alpha: 1)
+        : UIColor(red: 0.40, green: 0.22, blue: 0.86, alpha: 1)
     }
     config.baseForegroundColor = .white
     config.contentInsets = .zero

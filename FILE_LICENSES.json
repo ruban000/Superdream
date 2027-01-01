@@ -129,7 +129,7 @@
     },
     "ios/Console/AppSettings.swift": {
       "license": "MIT",
-      "sha256": "1afaa59d625119d03a9d518bb64dc96e53e5a957c3547f8abdba7655f6d09950",
+      "sha256": "2d6e846356d96b4457251b51d56da63a05bdddbe0319564fdb0822fdbb3b6355",
       "source": "ios/Console/AppSettings.swift"
     },
     "ios/Console/AppUpdates.swift": {
@@ -139,7 +139,7 @@
     },
     "ios/Console/ArtworkGallery.swift": {
       "license": "MIT",
-      "sha256": "f1bc4b796d0ffa422ebee05c3849adeb936feb2cec791946ebfc2ccdb28f716b",
+      "sha256": "53ee558ed10effe7115f075d3349f781e97de3656244fa62ea0ed8663b843f5c",
       "source": "ios/Console/ArtworkGallery.swift"
     },
     "ios/Console/ArtworkReview.swift": {
@@ -174,7 +174,7 @@
     },
     "ios/Console/Enhancements.swift": {
       "license": "MIT",
-      "sha256": "d3b737f565d550b2f796e6126f96a4ce2686e316421937130a3b8a58e9e89566",
+      "sha256": "312872aea957d645def8a4dc2db2a81683e02a5704efbca5b269f686add90680",
       "source": "ios/Console/Enhancements.swift"
     },
     "ios/Console/Hardware.sha256": {
@@ -1004,7 +1004,7 @@
     },
     "ios/Console/Library/DeckShell.swift": {
       "license": "MIT",
-      "sha256": "046ff436ef1df153cb3a03965cb4e3398684510e9c7cb805f51e46efbaa85121",
+      "sha256": "86e011088609eea6a3778cd90bfd6b138761d33ffa05e98487f5f31e33addaed",
       "source": "ios/Console/Library/DeckShell.swift"
     },
     "ios/Console/Library/Handheld.swift": {
@@ -1014,7 +1014,7 @@
     },
     "ios/Console/Library/HoloShelf.swift": {
       "license": "MIT",
-      "sha256": "2c3422180c525a86dc2397390f25bf3bb8e81cd6a6fc3df6c37cc67a83cc05ad",
+      "sha256": "4275806636d00272b8a5f51461e49655037f13c044cece8a7678d2ef39277114",
       "source": "ios/Console/Library/HoloShelf.swift"
     },
     "ios/Console/Library/HoloStage.swift": {
@@ -1029,7 +1029,7 @@
     },
     "ios/Console/Library/Library.swift": {
       "license": "MIT",
-      "sha256": "8bee0ef188e0d55880b2a7eedfbd9ad4c85701d81521100bf8a1ee8883e6feae",
+      "sha256": "149d25150e9524c1c1c195f5e959fb1deceab0468e7adb52cca4108d43c49b37",
       "source": "ios/Console/Library/Library.swift"
     },
     "ios/Console/Library/PrintedLabel.swift": {
@@ -1039,7 +1039,7 @@
     },
     "ios/Console/Library/SaveBackup.swift": {
       "license": "MIT",
-      "sha256": "897e6579793f4b2382488462b908e2809e50b5cd4c617b2929d7d5055348526b",
+      "sha256": "ec6ad4118f5708188b7dabbbff7b0ecfbaada27c5948a47a659ad5df27a21367",
       "source": "ios/Console/Library/SaveBackup.swift"
     },
     "ios/Console/Main.swift": {
@@ -1074,7 +1074,7 @@
     },
     "ios/Console/PersonalBrowser.swift": {
       "license": "MIT",
-      "sha256": "3f8f73d1435cbbb777862590441893a539af744c85c132f0224cac5231ebac89",
+      "sha256": "99d81bad84c3d7f8fd6468d3bccd4a3f40f57d2b0a0c12105350651c58b09101",
       "source": "ios/Console/PersonalBrowser.swift"
     },
     "ios/Console/PersonalImport.swift": {
@@ -5294,7 +5294,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "48dd1c91f65962cbf595dc6bc4e1d5de03b6cd8d4b258147d3755ed76a3ebf74",
+      "sha256": "ef87f723853571b92108bf92b261138a3922c34f7f0063ecef163d2443cb2c29",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {

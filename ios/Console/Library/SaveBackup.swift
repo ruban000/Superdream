@@ -668,13 +668,7 @@ private final class Folder {
     var body: some View {
       NavigationStack {
         ZStack {
-          LinearGradient(
-            colors: [
-              Color(red: 0.21, green: 0.168, blue: 0.355),
-              Color(red: 0.066, green: 0.058, blue: 0.117),
-              Color(red: 0.041, green: 0.039, blue: 0.082),
-            ], startPoint: .topTrailing, endPoint: .bottomLeading
-          ).ignoresSafeArea()
+          AppTheme.current.background.ignoresSafeArea()
           if let inventory {
             ScrollView {
               VStack(alignment: .leading, spacing: 22) {

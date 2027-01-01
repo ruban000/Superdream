@@ -223,10 +223,9 @@ public enum GameAudioSession {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    private let skin = ControllerSkin.current
     private func color(_ rgb: Int, _ alpha: CGFloat = 1) -> UIColor {
-      UIColor(
-        red: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
-        blue: CGFloat(rgb & 255) / 255, alpha: alpha)
+      skin.color(rgb, alpha: alpha)
     }
 
     override func draw(_ rect: CGRect) {

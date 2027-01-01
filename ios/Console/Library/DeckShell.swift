@@ -1,3 +1,4 @@
+import CoreImage
 import UIKit
 
 /// Rendered case, LCD and moving parts in the same coordinate system.
@@ -310,6 +311,44 @@ public struct DeckPlan {
   }
 }
 
+/// Permute the same channels on the case, moving keys and thumbnails.
+enum ControllerSkin: String, CaseIterable {
+  case violet, jade, amber
+  static let key = "controllerSkin"
+  static let changed = Notification.Name("ControllerSkinChanged")
+  static var current: Self {
+    Self(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .violet
+  }
+
+  private var channels: (Int, Int, Int) {
+    switch self {
+    case .violet: (0, 1, 2)
+    case .jade: (1, 2, 0)
+    case .amber: (2, 0, 1)
+    }
+  }
+
+  func color(_ rgb: Int, alpha: CGFloat = 1) -> UIColor {
+    let c = [CGFloat(rgb >> 16), CGFloat(rgb >> 8 & 255), CGFloat(rgb & 255)]
+    let (r, g, b) = channels
+    return UIColor(red: c[r] / 255, green: c[g] / 255, blue: c[b] / 255, alpha: alpha)
+  }
+
+  private static let context = CIContext(options: [.cacheIntermediates: false])
+  private static let basis = [
+    CIVector(x: 1, y: 0, z: 0, w: 0), CIVector(x: 0, y: 1, z: 0, w: 0), CIVector(x: 0, y: 0, z: 1, w: 0),
+  ]
+
+  func render(_ image: CGImage) -> CGImage {
+    guard self != .violet else { return image }
+    let (r, g, b) = channels
+    let result = CIImage(cgImage: image).applyingFilter("CIColorMatrix", parameters: [
+      "inputRVector": Self.basis[r], "inputGVector": Self.basis[g], "inputBVector": Self.basis[b],
+    ])
+    return Self.context.createCGImage(result, from: result.extent) ?? image
+  }
+}
+
 /// The hardware itself: a photograph of a solid model in clear purple plastic. It is composited, never drawn,
 /// so it costs a running game nothing. A key that goes down lays a second photograph over its own place.
 public final class DeckShell: UIView {
@@ -331,7 +370,8 @@ public final class DeckShell: UIView {
   public private(set) var name = ""
   public private(set) var photos = [String: CGImage]()
   private let blank = CALayer(), shade = CALayer(), glass = CALayer(), wash = CAGradientLayer()
-  private var asked = ""
+  private var requested: DeckPlan?
+  private var skin = ControllerSkin.current
   public var ready: (() -> Void)?
   public var failed: (() -> Void)?
 
@@ -342,6 +382,8 @@ public final class DeckShell: UIView {
     layer.contentsGravity = .resize
     layer.minificationFilter = .trilinear
     prepareCase()
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(changeSkin), name: ControllerSkin.changed, object: nil)
     layer.addSublayer(blank)
     // The lid's edge shades the picture, and leaves with the lid.
     layer.addSublayer(shade)
@@ -365,13 +407,17 @@ public final class DeckShell: UIView {
   private let seam = CALayer()
   private var lastPulse: CFTimeInterval = 0
 
+  private func colorCase() {
+    housing.colors = [0x24163c, 0x462771, 0x241642, 0x190e2d].map { skin.color($0).cgColor }
+  }
+
+  @objc private func changeSkin() {
+    guard let requested else { return }
+    load(requested)
+  }
+
   private func prepareCase() {
-    housing.colors = [0x24163c, 0x462771, 0x241642, 0x190e2d].map { value in
-      UIColor(
-        red: CGFloat(value >> 16) / 255, green: CGFloat((value >> 8) & 255) / 255,
-        blue: CGFloat(value & 255) / 255, alpha: 1
-      ).cgColor
-    }
+    colorCase()
     housing.startPoint = CGPoint(x: 0.3, y: 0)
     housing.endPoint = CGPoint(x: 0.65, y: 1)
     housing.mask = aperture
@@ -525,8 +571,10 @@ public final class DeckShell: UIView {
 
   /// Opens a form's photographs away from the main thread. They are decoded before they are handed over.
   public func load(_ plan: DeckPlan) {
-    guard asked != plan.name else { return }
-    asked = plan.name
+    let skin = ControllerSkin.current
+    guard requested?.name != plan.name || self.skin != skin else { return }
+    requested = plan
+    self.skin = skin
     blank.contents = nil
     glass.contents = nil
     shade.contents = nil
@@ -536,15 +584,18 @@ public final class DeckShell: UIView {
       var found = [String: CGImage]()
       for n in names {
         let url = root.appendingPathComponent(want).appendingPathComponent(n + (["glass", "shade"].contains(n) ? ".png" : ".heic"))
-        if let image = UIImage(contentsOfFile: url.path) { found[n] = (image.preparingForDisplay() ?? image).cgImage }
+        guard let image = UIImage(contentsOfFile: url.path),
+          let cg = (image.preparingForDisplay() ?? image).cgImage else { continue }
+        found[n] = url.pathExtension == "heic" ? skin.render(cg) : cg
       }
       DispatchQueue.main.async {
-        guard let self, self.asked == want else { return }
+        guard let self, self.requested?.name == want, self.skin == skin else { return }
         guard let rest = found["rest"] else { self.failed?(); return }
         self.name = want
         self.photos = found
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        self.colorCase()
         for part in self.mould { part.contents = rest }
         self.glass.contents = found["glass"]
         self.shade.contents = found["shade"]

@@ -72,14 +72,7 @@ private struct PersonalBrowser: View {
   var body: some View {
     NavigationStack {
       ZStack {
-        LinearGradient(
-          colors: [
-            Color(red: 0.20, green: 0.14, blue: 0.34),
-            Color(red: 0.075, green: 0.055, blue: 0.135),
-            Color(red: 0.045, green: 0.04, blue: 0.08),
-          ],
-          startPoint: .topLeading, endPoint: .bottomTrailing
-        ).ignoresSafeArea()
+        AppTheme.current.background.ignoresSafeArea()
         if session.activity == nil || session.previewing {
           content.frame(maxWidth: 660)
             .opacity(session.previewing ? 0 : 1)

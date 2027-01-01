@@ -24,9 +24,10 @@ final class AppSettingsButton: UIButton {
 
   required init?(coder: NSCoder) { fatalError() }
 
-  func open(from owner: UIViewController) {
+  func open(from owner: UIViewController, themeChanged: @escaping (AppTheme) -> Void) {
     guard owner.presentedViewController == nil else { return }
-    let sheet = UIHostingController(rootView: AppSettings(updates: AppUpdates.shared))
+    let sheet = UIHostingController(
+      rootView: AppSettings(updates: AppUpdates.shared, themeChanged: themeChanged))
     sheet.overrideUserInterfaceStyle = .dark
     sheet.sheetPresentationController?.prefersGrabberVisible = true
     owner.present(sheet, animated: true)
@@ -35,11 +36,23 @@ final class AppSettingsButton: UIButton {
 
 private struct AppSettings: View {
   @ObservedObject var updates: AppUpdates
+  let themeChanged: (AppTheme) -> Void
+  @AppStorage(AppTheme.key) private var theme = AppTheme.violet
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       Form {
+        Section("App Theme") {
+          Picker("App Theme", selection: $theme) {
+            ForEach(AppTheme.allCases, id: \.self) { theme in
+              Text(theme.rawValue.capitalized).tag(theme)
+            }
+          }
+          .pickerStyle(.segmented)
+          .onChange(of: theme) { _, value in themeChanged(value) }
+        }
+        Section("Controller Skin") { SkinPicker() }
         if let release = updates.release {
           Section {
             Label(
@@ -121,6 +134,8 @@ private struct AppSettings: View {
           }
         }
       }
+      .scrollContentBackground(.hidden)
+      .background(theme.background.ignoresSafeArea())
       .tint(.mint)
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
@@ -130,5 +145,58 @@ private struct AppSettings: View {
         }
       }
     }
+  }
+}
+
+private struct SkinPicker: View {
+  @AppStorage(ControllerSkin.key) private var selection = ControllerSkin.violet
+  @State private var previews = [ControllerSkin: UIImage]()
+
+  var body: some View {
+    HStack(spacing: 12) {
+      ForEach(ControllerSkin.allCases, id: \.self) { skin in
+        let selected = skin == selection
+        Button {
+          selection = skin
+        } label: {
+          VStack(spacing: 8) {
+            let frame = RoundedRectangle(cornerRadius: 12)
+            frame.fill(.black)
+              .aspectRatio(1.5, contentMode: .fit)
+              .overlay {
+                if let image = previews[skin] {
+                  Image(uiImage: image).resizable().clipShape(frame)
+                }
+              }
+              .overlay { frame.strokeBorder(selected ? .mint : .white.opacity(0.1), lineWidth: 2) }
+            HStack(spacing: 3) {
+              if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+              Text(skin.rawValue.capitalized)
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(selected ? .mint : .primary)
+          }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .onChange(of: selection) { _, _ in
+      NotificationCenter.default.post(name: ControllerSkin.changed, object: nil)
+    }
+    .task { previews = await Task.detached(priority: .userInitiated) { thumbnails() }.value }
+  }
+
+  private nonisolated func thumbnails() -> [ControllerSkin: UIImage] {
+    let file = Library.hardware.appendingPathComponent("deck/tall/rest.heic")
+    guard let image = UIImage(contentsOfFile: file.path) else { return [:] }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: 336, height: 224), format: format)
+    let height = 336 * image.size.height / image.size.width
+    guard let grip = renderer.image(actions: { _ in
+      image.draw(in: CGRect(x: 0, y: -height / 4, width: 336, height: height))
+    }).cgImage else { return [:] }
+    return Dictionary(uniqueKeysWithValues: ControllerSkin.allCases.map { ($0, UIImage(cgImage: $0.render(grip))) })
   }
 }

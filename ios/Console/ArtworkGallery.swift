@@ -232,11 +232,7 @@ struct ArtworkGallery: View {
       .navigationTitle(package == nil ? "Models" : "Pack contents")
       .navigationBarTitleDisplayMode(.inline)
       .background(
-        LinearGradient(
-          colors: [
-            Color(red: 0.15, green: 0.10, blue: 0.27), Color(red: 0.055, green: 0.04, blue: 0.105),
-          ], startPoint: .topLeading, endPoint: .bottomTrailing
-        ).ignoresSafeArea()
+        AppTheme.current.background.ignoresSafeArea()
       )
       .searchable(text: $query, prompt: "Name, number or file")
       .toolbar {

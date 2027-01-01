@@ -1364,7 +1364,7 @@
     },
     "ios/Packages/Emerald/Sources/Audio.swift": {
       "license": "PolyForm-Noncommercial-1.0.0",
-      "sha256": "ed98f95da993146ffff2cd05dd9a299a4078c31daa491056488e6e0b3bae2d62",
+      "sha256": "dc5bac6971eb9addaae17399b2acde42e18b18085d03599ae3bc6d9daa0704e0",
       "source": "ios/Packages/Emerald/Sources/Audio.swift"
     },
     "ios/Packages/Emerald/Sources/AudioSync.swift": {
@@ -5294,7 +5294,7 @@
     },
     "ios/Platform/Host/Player.swift": {
       "license": "MIT",
-      "sha256": "48dd1c91f65962cbf595dc6bc4e1d5de03b6cd8d4b258147d3755ed76a3ebf74",
+      "sha256": "9d524a9058faafcfaa3f73b76e566c2aa998d661d650ed94de1a0eede5774b62",
       "source": "ios/Platform/Host/Player.swift"
     },
     "ios/Rendering/Meadow/Meadow.h": {

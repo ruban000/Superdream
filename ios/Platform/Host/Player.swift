@@ -12,6 +12,52 @@ public enum GameAudioSession {
   }
 }
 
+/// Observe only while the player wants audio. AVFAudio can notify off-main.
+@MainActor public final class GameAudioRecovery: NSObject {
+  private let engine: AVAudioEngine
+  private var interrupted = false
+  private var active = true
+
+  public init(_ engine: AVAudioEngine) {
+    self.engine = engine
+    super.init()
+    let center = NotificationCenter.default
+    center.addObserver(self, selector: #selector(configurationChanged),
+                       name: .AVAudioEngineConfigurationChange, object: engine)
+    center.addObserver(self, selector: #selector(interruption(_:)),
+                       name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
+  }
+
+  public func cancel() {
+    active = false
+    NotificationCenter.default.removeObserver(self)
+  }
+
+  @objc nonisolated private func configurationChanged(_ note: Notification) {
+    Task { @MainActor [weak self] in self?.recover() }
+  }
+
+  @objc nonisolated private func interruption(_ note: Notification) {
+    guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+          let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+    let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+    Task { @MainActor [weak self] in
+      guard let self, active else { return }
+      interrupted = type != .ended || !AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+      if type == .began { engine.pause() }
+      else { recover() }
+    }
+  }
+
+  private func recover() {
+    guard active, !interrupted, !engine.isRunning else { return }
+    do {
+      try GameAudioSession.activate()
+      try engine.start()
+    } catch { NSLog("Audio recovery failed %@", error.localizedDescription) }
+  }
+}
+
 @MainActor private final class Console: NSObject, ObservableObject {
   let session: Session
   let screen = UIImageView()
@@ -36,6 +82,7 @@ public enum GameAudioSession {
   private var link: CADisplayLink?
   private var next: Double = 0
   private let engine = AVAudioEngine()
+  private var recovery: GameAudioRecovery?
   #if !CONSOLE_MODULE
     @Published var mode = Mode.video
     @Published private(set) var panel: StagePanel?
@@ -73,6 +120,7 @@ public enum GameAudioSession {
   func resume() {
     guard link == nil else { return }
     next = 0
+    recovery = GameAudioRecovery(engine)
     do {
       try GameAudioSession.activate()
       try engine.start()
@@ -88,6 +136,8 @@ public enum GameAudioSession {
     link = nil
     keys = 0
     taps = 0
+    recovery?.cancel()
+    recovery = nil
     engine.stop()
   }
 

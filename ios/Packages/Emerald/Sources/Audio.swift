@@ -5,7 +5,10 @@ import QuartzCore
 #endif
 
 /// The render callback only drains PCM. It never touches a running core.
-final class CartridgeAudio {
+@MainActor final class CartridgeAudio {
+  #if EMERALD_PACKAGE
+    private var recovery: GameAudioRecovery?
+  #endif
   let clock = AudioSync()
   private let feet = FootAudio()
   private let engine = AVAudioEngine()
@@ -39,12 +42,17 @@ final class CartridgeAudio {
     guard !engine.isRunning, !ProcessInfo.processInfo.arguments.contains("-UITest") else { return }
     do {
       #if EMERALD_PACKAGE
+        recovery = GameAudioRecovery(engine)
         try GameAudioSession.activate()
       #endif
       try engine.start()
     } catch { NSLog("Audio unavailable %@", String(describing: error)) }
   }
   func pause() {
+    #if EMERALD_PACKAGE
+      recovery?.cancel()
+      recovery = nil
+    #endif
     engine.stop()
     feet.reset()
     clock.reset()

@@ -637,7 +637,8 @@ public final class MainActivity extends Activity {
         playing = false; if (frameLoop != null) handler.removeCallbacks(frameLoop);
         if (enhancedView != null) enhancedView.pause();
         enhancedView = null;
-        nativeClose(); activeRom = null; framePixels = null; frameBitmap = null;\n        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); showLibrary();
+        nativeClose(); activeRom = null; framePixels = null; frameBitmap = null;
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED); showLibrary();
     }
     @Override public void onBackPressed() { if (playing) stopGame(); else super.onBackPressed(); }
     @Override protected void onPause() { if (playing) { buttons = 0; if (frameLoop != null) handler.removeCallbacks(frameLoop); if (enhancedView != null) enhancedView.pause(); } super.onPause(); }

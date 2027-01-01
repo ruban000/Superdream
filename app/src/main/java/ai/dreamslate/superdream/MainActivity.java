@@ -371,21 +371,14 @@ public final class MainActivity extends Activity {
                     handler.post(()->progressText.setText("Connecting to the graphics catalogue…"));
                     GraphicsPackCatalog.Match m=GraphicsPackCatalog.lookup(GraphicsPackCatalog.ROM);
                     if(m==null) throw new IllegalStateException("No matching public graphics pack is available.");
-                    File installed=GraphicsPackInstaller.install(this,m,(done,total,phase)->handler.post(()->{
+                    String folder=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
+                    DocumentFile saveFolder=folder==null?null:DocumentFile.fromTreeUri(this,Uri.parse(folder));
+                    if(folder!=null&&(saveFolder==null||!saveFolder.canWrite())) throw new java.io.IOException("The selected graphics folder is no longer writable. Choose it again.");
+                    File installed=GraphicsPackInstaller.install(this,m,saveFolder,(done,total,phase)->handler.post(()->{
                         progressText.setText(phase);
                         progress.setProgress(total<=0?0:(int)Math.min(1000,done*1000/total));
                     }));
-                    String folder=getSharedPreferences("graphics",MODE_PRIVATE).getString("folder_uri",null);
-                    if(folder!=null) {
-                        handler.post(()->progressText.setText("Saving a copy to your selected folder…"));
-                        DocumentFile tree=DocumentFile.fromTreeUri(this,Uri.parse(folder));
-                        if(tree==null||!tree.canWrite()) throw new java.io.IOException("The selected graphics folder is no longer writable. Choose it again.");
-                        DocumentFile pack=tree.findFile("Superdream-Emerald-"+installed.getName());
-                        if(pack==null) pack=tree.createDirectory("Superdream-Emerald-"+installed.getName());
-                        if(pack==null) throw new java.io.IOException("Cannot create graphics pack folder at the selected location.");
-                        copyGraphicsFolder(installed,pack);
-                    }
-                    message="Graphics pack downloaded, verified and installed. Internal copy: "+installed.getAbsolutePath()+(folder==null?"":"\nBackup copy saved to your selected folder.")+"\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
+                    message="Graphics pack downloaded and saved to your selected folder"+(folder==null?" (no external save folder selected)":"")+". It was then verified and extracted into Superdream’s private graphics storage.\n\nPrivate location: "+installed.getAbsolutePath()+"\n\nThe Android 3D gameplay renderer is still being connected; Classic mode remains available.";
                 }
             } catch(Exception e) { message="Graphics installation failed: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()); }
             final String result=message;

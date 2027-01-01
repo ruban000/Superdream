@@ -38,11 +38,13 @@ public final class MainActivity extends Activity {
     private int width, height;
     private Runnable frameLoop;
     private File activeRom;
+    private int[] framePixels;
+    private Bitmap frameBitmap;
 
     static { System.loadLibrary("superdream_native"); }
     private static native int nativeBoot(String rom, String save);
     private static native void nativeStep(int buttons);
-    private static native int[] nativeFrame();
+    private static native boolean nativeCopyFrame(int[] destination);
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();
@@ -110,6 +112,8 @@ public final class MainActivity extends Activity {
         String name = "game.gba";
         String path = uri.getLastPathSegment();
         if (path != null && path.contains(":")) name = path.substring(path.lastIndexOf(':') + 1);
+        if (name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
         if (!name.matches("(?i).+\\.(gba|gbc|gb)")) {
             Toast.makeText(this, "Choose an uncompressed .gba, .gbc or .gb ROM", Toast.LENGTH_LONG).show(); return;
         }
@@ -136,6 +140,8 @@ public final class MainActivity extends Activity {
         activeRom = rom; width = nativeWidth(); height = nativeHeight();
         if (width <= 0 || height <= 0) { nativeClose(); return; }
         playing = true; buttons = 0;
+        framePixels = new int[width * height];
+        frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(10, 10, 10, 10); root.setBackgroundColor(Color.rgb(15, 12, 28));
         screen = new ImageView(this); screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -163,10 +169,9 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!playing) return;
                 nativeStep(buttons);
-                int[] pixels = nativeFrame();
-                if (pixels != null && pixels.length == width * height) {
-                    Bitmap bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
-                    screen.setImageBitmap(bitmap);
+                if (nativeCopyFrame(framePixels)) {
+                    frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
+                    screen.setImageBitmap(frameBitmap);
                 }
                 handler.postDelayed(this, 16);
             }
@@ -190,9 +195,10 @@ public final class MainActivity extends Activity {
 
     private void stopGame() {
         playing = false; if (frameLoop != null) handler.removeCallbacks(frameLoop);
-        nativeClose(); activeRom = null; showLibrary();
+        nativeClose(); activeRom = null; framePixels = null; frameBitmap = null; showLibrary();
     }
     @Override public void onBackPressed() { if (playing) stopGame(); else super.onBackPressed(); }
-    @Override protected void onPause() { if (playing) buttons = 0; super.onPause(); }
+    @Override protected void onPause() { if (playing) { buttons = 0; if (frameLoop != null) handler.removeCallbacks(frameLoop); } super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (playing && frameLoop != null) handler.post(frameLoop); }
     @Override protected void onDestroy() { if (playing) { playing = false; handler.removeCallbacks(frameLoop); nativeClose(); } super.onDestroy(); }
 }

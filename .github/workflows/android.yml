@@ -74,15 +74,15 @@ jobs:
           cmp .local/mgba-${MGBA_VERSION}/src/third-party/inih/LICENSE.txt notices/inih-BSD-3-Clause.txt
           cmp .local/mgba-${MGBA_VERSION}/src/third-party/blip_buf/license.txt notices/blip_buf-LGPL-2.1.txt
       - name: Decode release keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        if: ${{ env.KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' }}
         run: |
           set -euo pipefail
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/superdream-release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/superdream-release.jks" >> "$GITHUB_ENV"
-          KEY_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/superdream-release.jks" -storepass "$KEYSTORE_PASSWORD" -storetype JKS | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1; exit}')
+          KEY_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/superdream-release.jks" -storepass "$KEYSTORE_PASSWORD" | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1; exit}')
           if [ -z "$KEY_ALIAS" ]; then echo "No private-key alias found in release keystore"; exit 1; fi
           echo "KEYSTORE_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
       - name: Build APK

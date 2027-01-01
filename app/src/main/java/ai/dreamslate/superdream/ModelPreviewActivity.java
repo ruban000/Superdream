@@ -11,9 +11,10 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.filament.EntityManager;
-import com.google.android.filament.LightManager;
+import com.google.android.filament.Engine;
 import com.google.android.filament.Skybox;
+import com.google.android.filament.android.UiHelper;
+import com.google.android.filament.utils.Float3;
 import com.google.android.filament.utils.ModelViewer;
 import com.google.android.filament.utils.Utils;
 
@@ -28,7 +29,7 @@ import java.util.concurrent.Executors;
  * orbit inspection, skeletal animation support supplied by glTF, and lighting.
  */
 public final class ModelPreviewActivity extends Activity implements Choreographer.FrameCallback {
-    static { Utils.init(); }
+    static { Utils.INSTANCE.init(); }
 
     private ModelViewer viewer;
     private SurfaceView surface;
@@ -36,7 +37,6 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
     private final Choreographer choreographer = Choreographer.getInstance();
     private boolean active;
-    private int sunEntity;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -67,7 +67,8 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
         back.setOnClickListener(v -> finish());
         setContentView(root);
 
-        viewer = new ModelViewer(surface);
+        viewer = new ModelViewer(surface, Engine.create(),
+                new UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK), null);
         surface.setOnTouchListener(viewer);
         configureLighting();
         String path = getIntent().getStringExtra("model_path");
@@ -87,14 +88,6 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
         viewer.getScene().setSkybox(new Skybox.Builder()
                 .color(0.12f, 0.10f, 0.18f, 1.0f)
                 .build(viewer.getEngine()));
-        sunEntity = EntityManager.get().create();
-        new LightManager.Builder(LightManager.Type.SUN)
-                .color(1.0f, 0.94f, 0.84f)
-                .intensity(100000.0f)
-                .direction(0.0f, -1.0f, -0.35f)
-                .castShadows(true)
-                .build(viewer.getEngine(), sunEntity);
-        viewer.getScene().addEntity(sunEntity);
     }
 
     private void loadModel(File file) {
@@ -118,7 +111,7 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
                             status.setText("This GLB could not be decoded.");
                             return;
                         }
-                        viewer.transformToUnitCube();
+                        viewer.transformToUnitCube(new Float3(0.0f, 0.0f, -4.0f));
                         status.setText(file.getName() + "  ·  Drag to rotate  ·  Pinch to zoom");
                     } catch (RuntimeException error) {
                         status.setText("Model load failed: " + error.getMessage());
@@ -155,9 +148,7 @@ public final class ModelPreviewActivity extends Activity implements Choreographe
         choreographer.removeFrameCallback(this);
         loader.shutdownNow();
         if (viewer != null) {
-            viewer.destroyModel();
-            if (sunEntity != 0) viewer.getEngine().destroyEntity(sunEntity);
-            viewer.getEngine().destroy();
+            viewer.destroy();
             viewer = null;
         }
         super.onDestroy();

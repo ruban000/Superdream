@@ -5,6 +5,7 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.view.Gravity;
+import android.graphics.Typeface;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -35,10 +36,13 @@ final class EnhancedFieldView extends FrameLayout {
         TextView status = new TextView(context);
         status.setText("ENHANCED FIELD · loading live Emerald scene");
         status.setTextColor(0xffffffff);
-        status.setTextSize(12);
+        status.setTextSize(14);
+        status.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        status.setIncludeFontPadding(false);
+        status.setPadding(dp(12), 0, dp(12), 0);
         status.setGravity(Gravity.CENTER);
         status.setBackgroundColor(0x99130f22);
-        LayoutParams p = new LayoutParams(-1, dp(38), Gravity.TOP);
+        LayoutParams p = new LayoutParams(-1, dp(42), Gravity.TOP);
         addView(status, p);
         renderer.status = status;
         pause();
@@ -100,7 +104,8 @@ final class EnhancedFieldView extends FrameLayout {
         @Override public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
             float aspect = Math.max(0.5f, width / (float)Math.max(1, height));
-            Matrix.perspectiveM(projection, 0, 48f, aspect, 0.1f, 180f);
+            float halfHeight = 19f;
+            Matrix.orthoM(projection, 0, -halfHeight * aspect, halfHeight * aspect, -halfHeight, halfHeight, 0.1f, 240f);
         }
 
         @Override public void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl) {
@@ -120,7 +125,7 @@ final class EnhancedFieldView extends FrameLayout {
             if (map != loadedMap || Float.isNaN(loadedPlayerX) ||
                     Math.abs(px-loadedPlayerX)>20f || Math.abs(pz-loadedPlayerZ)>20f) loadMap(map, px, pz);
             if (meshes.isEmpty()) return;
-            Matrix.setLookAtM(view, 0, px + 8.5f, 13.5f, pz + 10.5f, px, 0f, pz, 0f, 1f, 0f);
+            Matrix.setLookAtM(view, 0, px + 18f, 22f, pz + 18f, px, 0f, pz, 0f, 1f, 0f);
             Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(mvp, 1, false, vp, 0);

@@ -690,8 +690,12 @@ struct Enhancements: View {
     catalogMessage = nil
     transferred = 0
     action = next
+    // Locking the phone suspends the app and its transfer.
+    let awake = next.transfer != nil && !UIApplication.shared.isIdleTimerDisabled
+    if awake { UIApplication.shared.isIdleTimerDisabled = true }
     operation = Task {
       defer {
+        if awake { UIApplication.shared.isIdleTimerDisabled = false }
         action = nil
         operation = nil
         stopping = false

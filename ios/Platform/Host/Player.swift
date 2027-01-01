@@ -33,9 +33,11 @@ public enum GameAudioSession {
   #endif
   var keys: Int32 = 0
   private var taps: Int32 = 0
+  private let external = ExternalPad()
   private var link: CADisplayLink?
   private var next: Double = 0
   private let engine = AVAudioEngine()
+  private var interrupted = false
   #if !CONSOLE_MODULE
     @Published var mode = Mode.video
     @Published private(set) var panel: StagePanel?
@@ -44,6 +46,7 @@ public enum GameAudioSession {
   init(_ session: Session) {
     self.session = session
     super.init()
+    external.pressed = { [weak self] keys in self?.taps |= keys }
     screen.layer.magnificationFilter = .nearest
     screen.contentMode = .scaleAspectFit
     screen.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -59,6 +62,34 @@ public enum GameAudioSession {
     }
     engine.attach(source)
     engine.connect(source, to: engine.mainMixerNode, format: format)
+    // Headphones, AirPlay and calls can stop the engine while the game stays active.
+    let center = NotificationCenter.default
+    center.addObserver(
+      self, selector: #selector(audioStopped), name: .AVAudioEngineConfigurationChange,
+      object: engine)
+    center.addObserver(
+      self, selector: #selector(audioStopped), name: AVAudioSession.interruptionNotification,
+      object: nil)
+  }
+
+  // AVFAudio can post from its own queue and asks observers to return first.
+  @objc nonisolated private func audioStopped(_ note: Notification) {
+    let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+      .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      if let type { interrupted = type == .began }
+      // A route can change during a call. Wait for the end of the interruption.
+      if !interrupted, link != nil { startAudio() }
+    }
+  }
+
+  private func startAudio() {
+    interrupted = false
+    do {
+      try GameAudioSession.activate()
+      try engine.start()
+    } catch { NSLog("Audio unavailable %@", error.localizedDescription) }
   }
 
   func press(_ bit: Int32, _ down: Bool) {
@@ -73,19 +104,18 @@ public enum GameAudioSession {
   func resume() {
     guard link == nil else { return }
     next = 0
-    do {
-      try GameAudioSession.activate()
-      try engine.start()
-    } catch { NSLog("Audio unavailable %@", error.localizedDescription) }
+    startAudio()
     let display = CADisplayLink(target: self, selector: #selector(draw))
     display.preferredFramesPerSecond = 60
     display.add(to: .main, forMode: .common)
     link = display
+    external.start()
   }
 
   func pause() {
     link?.invalidate()
     link = nil
+    external.stop()
     keys = 0
     taps = 0
     engine.stop()
@@ -96,7 +126,7 @@ public enum GameAudioSession {
     if time < next { return }
     if time - next > 0.05 { next = time }
     repeat {
-      var input = keys | taps
+      var input = ExternalPad.settle(keys | taps | external.keys)
       #if DEBUG && targetEnvironment(simulator)
         if let sample = tape.popLast() { input = sample & 1023 }
       #endif

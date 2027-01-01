@@ -169,6 +169,19 @@ public struct PackDownload: Sendable {
     }
   }
 
+  /// Locking the phone, changing networks or a busy server ends one request.
+  /// Wait and fetch only that part again. Every attempt keeps the same network
+  /// policy and checks. Data that fails verification is never requested twice.
+  static let retryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8)]
+
+  private static func canRetry(_ error: Error) -> Bool {
+    switch (error as? URLError)?.code {
+    case .networkConnectionLost, .notConnectedToInternet, .timedOut, .cannotConnectToHost,
+      .cannotFindHost, .dnsLookupFailed, .badServerResponse: true
+    default: false
+    }
+  }
+
   let graphicsVersion: Int
   private let parts: [Part]
   private let rights: ContentStore.Rights?
@@ -239,7 +252,7 @@ public struct PackDownload: Sendable {
   // Tests substitute an in-process URLProtocol and isolated temporary directory.
   func install(in store: ContentStore, for revision: String, directory: URL,
                protocolClass: URLProtocol.Type?, automatic: Bool = false,
-    deferUpdate: Bool = false,
+    deferUpdate: Bool = false, retryDelays: [Duration] = PackDownload.retryDelays,
                progress: @escaping @Sendable (Int64) -> Void = { _ in },
                validate: (URL) throws -> Void) async throws -> URL {
     try Task.checkCancellation()
@@ -300,24 +313,34 @@ public struct PackDownload: Sendable {
         let github = generation != nil
         let endpoint = try part.endpoint(github: github)
         let file = temporary.appendingPathComponent("transfer")
-        let handle: FileHandle
-        if let output {
-          handle = output
-        } else {
-          guard fm.createFile(atPath: file.path, contents: nil) else {
-            throw CocoaError(.fileWriteUnknown)
+        for attempt in 0... {
+          let handle: FileHandle
+          if let output {
+            // Drop whatever an interrupted attempt appended.
+            try output.truncate(atOffset: UInt64(offset))
+            handle = output
+          } else {
+            guard fm.createFile(atPath: file.path, contents: nil) else {
+              throw CocoaError(.fileWriteUnknown)
+            }
+            handle = try FileHandle(forWritingTo: file)
           }
-          handle = try FileHandle(forWritingTo: file)
+          defer { if output == nil { try? handle.close() } }
+          let transfer = Transport(
+            output: handle, limit: part.bytes, github: github, automatic: automatic,
+            pin: github ? part.sha256 : nil
+          ) { [offset] received in
+            progress(offset + received)
+          }
+          do {
+            try await transfer.download(endpoint, protocolClass: protocolClass)
+            break
+          } catch {
+            guard attempt < retryDelays.count, Self.canRetry(error) else { throw error }
+            try await Task.sleep(for: retryDelays[attempt])
+          }
         }
-        let transfer = Transport(
-          output: handle, limit: part.bytes, github: github, automatic: automatic,
-          pin: github ? part.sha256 : nil
-        ) { [offset] received in
-          progress(offset + received)
-        }
-        try await transfer.download(endpoint, protocolClass: protocolClass)
         if let incoming {
-          try handle.close()
           try part.expand(file, write: incoming.append)
           try fm.removeItem(at: file)
         }
@@ -472,6 +495,9 @@ private final class Transport: NSObject, URLSessionDataDelegate, @unchecked Send
                   completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
     if output == nil, (response as? HTTPURLResponse)?.statusCode == 404 {
       failure = PackCatalog.Failure.unavailable
+    }
+    if let status = (response as? HTTPURLResponse)?.statusCode, (500...599).contains(status) {
+      failure = URLError(.badServerResponse)
     }
     guard !accepted, failure == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,
       let url = http.url, accepts(url),

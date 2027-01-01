@@ -109,7 +109,7 @@ final class GraphicsPackInstaller {
      if(path.endsWith(".bin")&&stored<logical)compact(in,stored,logical,o,d);else raw(in,stored,logical,o,d);
     }
     if(!GraphicsPackCatalog.hex(d.digest()).equals(sha))throw new SecurityException("Asset checksum failed: "+path);
-    done+=logical;if(listener!=null)listener.onProgress(done,total,"Extracting graphics… ("+(i+1)+"/"+files.length+" files)");
+    done+=logical;if(listener!=null)listener.onProgress(done,total,"Extracting graphics… ("+(i+1)+"/"+files.length()+" files)");
    }
    if(in.getFilePointer()!=in.length())throw new IOException("Archive trailing data");
   }

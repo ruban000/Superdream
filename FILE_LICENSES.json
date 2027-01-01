@@ -5524,12 +5524,12 @@
     },
     "app/src/main/cpp/native.cpp": {
       "license": "MIT",
-      "sha256": "82c27df5a459115b975fb8718666d525fcbc86975808a724eae2c50ef5d0c1a5",
+      "sha256": "f0a148f74f26a9aaa86801037bed523cfc611a969df06ab8efa55d535dad7baa",
       "source": "app/src/main/cpp/native.cpp"
     },
     "app/src/main/java/ai/dreamslate/superdream/MainActivity.java": {
       "license": "MIT",
-      "sha256": "e7a3537d749dc5262522aeab447cc21616d2be9e76f4108edd361752432ad395",
+      "sha256": "ecad66e8d6769ee15de6cc150f713a34f3aa235729c38723d882172c03dfa34e",
       "source": "app/src/main/java/ai/dreamslate/superdream/MainActivity.java"
     },
     "ANDROID_PORT.md": {

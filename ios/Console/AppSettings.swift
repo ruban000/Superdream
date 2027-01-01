@@ -35,6 +35,7 @@ final class AppSettingsButton: UIButton {
 
 private struct AppSettings: View {
   @ObservedObject var updates: AppUpdates
+  @AppStorage("classicTV") private var classicTV = true
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -108,6 +109,19 @@ private struct AppSettings: View {
           } footer: {
             Text(
               "Check GitHub at launch up to once a day. A badge appears here when a stable release is available. You choose when to update."
+            )
+          }
+        }
+        if #available(iOS 27, *) {
+          Section {
+            Toggle(isOn: $classicTV) {
+              Label("Hide Classic controls on TV", systemImage: "airplayvideo")
+            }
+          } header: {
+            Text("AirPlay")
+          } footer: {
+            Text(
+              "Choose your TV in Control Center under Screen Mirroring. Enhanced games mirror the full screen."
             )
           }
         }

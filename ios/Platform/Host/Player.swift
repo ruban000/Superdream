@@ -17,6 +17,7 @@ public enum GameAudioSession {
   let screen = UIImageView()
   #if CONSOLE_MODULE
     weak var shell: DeckShell?
+    weak var tv: UIImageView?
   #endif
   #if !CONSOLE_MODULE
     lazy var stage = Stage(frame: .zero)
@@ -118,6 +119,9 @@ public enum GameAudioSession {
         provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     {
       screen.image = UIImage(cgImage: frame)
+      #if CONSOLE_MODULE
+        tv?.image = screen.image
+      #endif
     }
     #if !CONSOLE_MODULE
       let current: Mode =
@@ -132,6 +136,26 @@ public enum GameAudioSession {
 }
 
 #if CONSOLE_MODULE
+  /// Share the frame the phone already decoded. The accessory owns the second display.
+  private struct TVScreen: UIViewRepresentable {
+    let console: Console
+
+    func makeUIView(context: Context) -> UIImageView {
+      let view = UIImageView(image: console.screen.image)
+      view.backgroundColor = .black
+      view.contentMode = .scaleAspectFit
+      view.layer.magnificationFilter = .nearest
+      console.tv = view
+      return view
+    }
+
+    func updateUIView(_ view: UIImageView, context: Context) {}
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIImageView, context: Context) -> CGSize? {
+      proposal.replacingUnspecifiedDimensions()
+    }
+  }
+
   /// Safe-area coordinates, independent of pixel density and the cartridge's resolution.
   /// The display is never a touch surface. On a fold it occupies a pane of its own.
   private struct ClassicLayout {
@@ -601,7 +625,9 @@ struct Player: View {
   @StateObject private var console: Console
   @Environment(\.scenePhase) private var phase
   @State private var errorText: String?
-  #if !CONSOLE_MODULE
+  #if CONSOLE_MODULE
+    @AppStorage("classicTV") private var classicTV = true
+  #else
     @State private var expanded = false
   #endif
   let close: () -> Void
@@ -614,7 +640,16 @@ struct Player: View {
   var body: some View {
     Group {
       #if CONSOLE_MODULE
-        ClassicDeck(console: console, exit: exit).ignoresSafeArea()
+        let deck = ClassicDeck(console: console, exit: exit).ignoresSafeArea()
+        if #available(iOS 27, *) {
+          deck.sceneAccessory {
+            ExternalNonInteractiveAccessory(isEnabled: $classicTV) {
+              TVScreen(console: console).ignoresSafeArea()
+            }
+          }
+        } else {
+          deck
+        }
       #else
         standard
       #endif

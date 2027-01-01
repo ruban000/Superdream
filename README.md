@@ -48,7 +48,7 @@ Make your own models or choose ones you have permission to use. Third-party mode
 
 Classic plays Game Boy, Game Boy Color and Game Boy Advance games. You can [add new graphics to any GBA or GBC game](ios/Packages/README.md) by building support for it and a matching pack. I’ll add more over time. Anyone can [open a pull request](CONTRIBUTING.md) to share their own.
 
-The app currently runs on iOS. I’m planning other platforms, and I’ve heard the requests for Android. [Tell me which platform you’d like next](https://github.com/achimala/superdream/issues/new/choose).
+An [Android port](ANDROID_PORT.md) is now being developed alongside iOS. Its first milestone is the Classic mGBA-based player and an APK-only GitHub Actions build; the Metal-based 3D Emerald enhancement and other iOS features are not yet ported.
 
 ## Found a bug?
 

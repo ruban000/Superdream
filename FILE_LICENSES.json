@@ -5556,6 +5556,11 @@
       "license": "MIT",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "source": "app/src/main/java/ai/dreamslate/superdream/GraphicsPackStorage.java"
+    },
+    "app/src/main/java/ai/dreamslate/superdream/EnhancedFieldView.java": {
+      "license": "MIT",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source": "app/src/main/java/ai/dreamslate/superdream/EnhancedFieldView.java"
     }
   },
   "inventory": {

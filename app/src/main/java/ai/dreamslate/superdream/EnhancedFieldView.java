@@ -26,6 +26,7 @@ final class EnhancedFieldView extends FrameLayout {
     private final FieldRenderer renderer;
     private final GLSurfaceView surface;
     private final TextView dialogue;
+    private final TextView battleHud;
 
     EnhancedFieldView(Context context) {
         super(context);
@@ -73,6 +74,17 @@ final class EnhancedFieldView extends FrameLayout {
         dialogueParams.rightMargin = dp(18);
         dialogueParams.bottomMargin = dp(16);
         addView(dialogue, dialogueParams);
+        battleHud = new TextView(context);
+        battleHud.setTextColor(0xfffff4df); battleHud.setTextSize(15);
+        battleHud.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        battleHud.setPadding(dp(16), dp(10), dp(16), dp(10));
+        GradientDrawable battlePanel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xee263d56, 0xee101827});
+        battlePanel.setCornerRadius(dp(13)); battlePanel.setStroke(dp(1), 0xffd6ad63);
+        battleHud.setBackground(battlePanel); battleHud.setVisibility(View.GONE);
+        LayoutParams battleParams = new LayoutParams(-1, dp(78), Gravity.BOTTOM);
+        battleParams.leftMargin=dp(18); battleParams.rightMargin=dp(18); battleParams.bottomMargin=dp(16);
+        addView(battleHud, battleParams);
         pause();
     }
 
@@ -97,6 +109,22 @@ final class EnhancedFieldView extends FrameLayout {
                 dialogue.animate().alpha(1f).setDuration(150).start();
             }
         }
+    }
+
+    void updateBattle(int[] value) {
+        renderer.setBattle(value);
+        if (value == null || value.length < 26 || value[0] != 0x53444254) {
+            battleHud.setVisibility(View.GONE); return;
+        }
+        StringBuilder line = new StringBuilder("ENHANCED BATTLE");
+        int count=Math.min(4,Math.max(0,value[3]));
+        for(int i=0;i<count;i++){
+            int b=4+i*5;
+            line.append(i%2==0 ? "\\nYOUR SIDE  " : "     FOE  ");
+            line.append("Species ").append(value[b]).append("  Lv ").append(value[b+3])
+                .append("  HP ").append(value[b+1]).append("/").append(value[b+2]);
+        }
+        battleHud.setText(line.toString()); battleHud.setVisibility(View.VISIBLE);
     }
 
     void resume() { renderer.active = true; surface.onResume(); }
@@ -124,6 +152,7 @@ final class EnhancedFieldView extends FrameLayout {
         private List<Mesh> meshes = new ArrayList<>();
         private volatile boolean active = true;
         private TextView status;
+        private volatile int[] battle;
 
         FieldRenderer(Context context, EnhancedFieldView owner) {
             this.context = context.getApplicationContext();
@@ -199,6 +228,37 @@ final class EnhancedFieldView extends FrameLayout {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             GLES20.glDisableVertexAttribArray(position);
             GLES20.glDisableVertexAttribArray(normal);
+            GLES20.glDisableVertexAttribArray(color);
+        }
+
+
+        // Dedicated battle camera and court. Species/HP come from live game RAM;
+        // body meshes remain stand-ins until the iOS rig and move-animation system is ported.
+        private void drawBattle(int[] state) {
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            float[] p=new float[16], v=new float[16], vpBattle=new float[16];
+            Matrix.orthoM(p,0,-8.2f,8.2f,-5.2f,5.2f,0.1f,80f);
+            Matrix.setLookAtM(v,0,0f,8.5f,12f,0f,0.2f,0f,0f,1f,0f);
+            Matrix.multiplyMM(vpBattle,0,p,0,v,0);
+            GLES20.glUseProgram(program);
+            GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal);
+            GLES20.glEnableVertexAttribArray(color);
+            drawBodyPart(0f,0f,-0.22f,6.7f,0.22f,4.0f,0.20f,0.34f,0.30f,vpBattle);
+            drawBodyPart(-3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.24f,0.52f,0.40f,vpBattle);
+            drawBodyPart(3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.48f,0.30f,0.28f,vpBattle);
+            int count=Math.min(4,Math.max(0,state[3]));
+            for(int i=0;i<count;i++){
+                int b=4+i*5; float x=(i%2==0?-3.6f:3.6f)+(i>=2?(i%2==0?0.7f:-0.7f):0f);
+                float z=i<2?(i%2==0?1.3f:-1.3f):(i%2==0?0.3f:-0.3f);
+                float hp=state[b+2]>0?Math.max(0f,Math.min(1f,state[b+1]/(float)state[b+2])):0f;
+                float red=i%2==0?0.20f:0.82f, green=i%2==0?0.68f:0.30f, blue=i%2==0?0.92f:0.24f;
+                drawBodyPart(x,z,0.90f,0.78f,0.88f,0.72f,red*Math.max(.2f,hp),green*Math.max(.2f,hp),blue*Math.max(.2f,hp),vpBattle);
+                drawBodyPart(x,z,1.75f,0.58f,0.52f,0.55f,red,green,blue,vpBattle);
+                drawBodyPart(x,z+0.92f,0.12f,0.82f,0.08f,0.10f,0.10f,0.10f,0.12f,vpBattle);
+                if(hp>0) drawBodyPart(x-0.82f+0.82f*hp,z+0.92f,0.14f,0.82f*hp,0.09f,0.11f,0.22f,0.88f,0.42f,vpBattle);
+            }
+            setStatus("Enhanced battle court · live Emerald state · rig/animation port pending");
+            GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal);
             GLES20.glDisableVertexAttribArray(color);
         }
 

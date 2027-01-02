@@ -224,10 +224,14 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldStartMenu(JNIEnv *en
     if (count<5 || count>8 || cursor>=count ||
         r->byte(0x0203cd92)!=cursor || r->byte(0x0203cd94)!=count-1) return JNI_FALSE;
     jint out[11]={}; out[0]=0x5344534d; out[1]=static_cast<jint>(count); out[2]=static_cast<jint>(cursor);
+    static const unsigned safari[7]={8,0,1,2,4,6,7};
+    const bool safariMenu = r->byte(0x02037610)==8;
+    if (safariMenu && count!=7) return JNI_FALSE;
     for (unsigned i=0;i<count;i++) {
         const unsigned action=r->byte(0x02037610+i);
         if (action>12) return JNI_FALSE;
-        if (i && action<=static_cast<unsigned>(out[3+i-1])) return JNI_FALSE;
+        if (safariMenu) { if (action!=safari[i]) return JNI_FALSE; }
+        else if (i && action<=static_cast<unsigned>(out[3+i-1])) return JNI_FALSE;
         out[3+i]=static_cast<jint>(action);
     }
     env->SetIntArrayRegion(destination,0,11,out);

@@ -153,7 +153,7 @@ final class EnhancedFieldView extends FrameLayout {
         @Override public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
             float aspect = Math.max(0.5f, width / (float)Math.max(1, height));
-            float halfHeight = 19f;
+            float halfHeight = 7.5f;
             Matrix.orthoM(projection, 0, -halfHeight * aspect, halfHeight * aspect, -halfHeight, halfHeight, 0.1f, 240f);
         }
 
@@ -174,7 +174,7 @@ final class EnhancedFieldView extends FrameLayout {
             if (map != loadedMap || Float.isNaN(loadedPlayerX) ||
                     Math.abs(px-loadedPlayerX)>20f || Math.abs(pz-loadedPlayerZ)>20f) loadMap(map, px, pz);
             if (meshes.isEmpty()) return;
-            Matrix.setLookAtM(view, 0, px + 18f, 22f, pz + 18f, px, 0f, pz, 0f, 1f, 0f);
+            Matrix.setLookAtM(view, 0, px + 8.5f, 12f, pz + 8.5f, px, 0.8f, pz, 0f, 1f, 0f);
             Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(mvp, 1, false, vp, 0);
@@ -198,25 +198,61 @@ final class EnhancedFieldView extends FrameLayout {
         }
 
         private void drawHero(float x, float z, float[] matrix) {
-            // A temporary animated-position marker until the licensed trainer GLB is bound.
-            float[] cube = {
-                -0.22f,0,-0.22f, 0,1,0, 1,0.78f,0.3f,  0.22f,0,-0.22f, 0,1,0, 1,0.78f,0.3f,  0,0.9f,0, 0,1,0, 1,0.78f,0.3f,
-                -0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f,
-                -0.22f,0,-0.22f, 0,0,1, 0.4f,0.22f,0.72f, 0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f, -0.22f,0,0.22f, 0,0,1, 0.4f,0.22f,0.72f
-            };
-            FloatBuffer b = ByteBuffer.allocateDirect(cube.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            b.put(cube).position(0);
+            // Readable low-poly trainer silhouette until a licensed animated trainer rig is available.
+            drawBodyPart(x, z, 0.92f, 0.30f, 0.42f, 0.24f, 0.30f, 0.24f,
+                    0.82f, 0.18f, 0.20f, matrix); // red cap
+            drawBodyPart(x, z, 0.70f, 0.34f, 0.34f, 0.18f, 0.18f, 0.18f,
+                    0.92f, 0.72f, 0.48f, matrix); // face
+            drawBodyPart(x, z, 0.42f, 0.42f, 0.28f, 0.34f, 0.48f, 0.20f,
+                    0.12f, 0.48f, 0.92f, matrix); // jacket
+            drawBodyPart(x - 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f, 0.40f, 0.14f,
+                    0.92f, 0.72f, 0.48f, matrix);
+            drawBodyPart(x + 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f, 0.40f, 0.14f,
+                    0.92f, 0.72f, 0.48f, matrix);
+            drawBodyPart(x - 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f, 0.46f, 0.16f,
+                    0.12f, 0.16f, 0.28f, matrix);
+            drawBodyPart(x + 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f, 0.46f, 0.16f,
+                    0.12f, 0.16f, 0.28f, matrix);
+        }
+
+        private void drawBodyPart(float x, float z, float y, float sx, float sy, float sz,
+                                  float red, float green, float blue, float[] matrix) {
+            float[] vertices = boxVertices(red, green, blue);
+            FloatBuffer b = ByteBuffer.allocateDirect(vertices.length * 4)
+                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            b.put(vertices).position(0);
             float[] model = new float[16], m = new float[16];
-            Matrix.setIdentityM(model,0);
-            Matrix.translateM(model,0,x,0.04f,z);
-            Matrix.scaleM(model,0,1f,1f,1f);
-            Matrix.multiplyMM(m,0,matrix,0,model,0);
-            GLES20.glUniformMatrix4fv(mvp,1,false,m,0);
-            b.position(0); GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(position);
-            b.position(3); GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(normal);
-            b.position(6); GLES20.glVertexAttribPointer(color,3,GLES20.GL_FLOAT,false,36,b); GLES20.glEnableVertexAttribArray(color);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,cube.length/9);
-            GLES20.glUniformMatrix4fv(mvp,1,false,matrix,0);
+            Matrix.setIdentityM(model, 0);
+            Matrix.translateM(model, 0, x, y, z);
+            Matrix.scaleM(model, 0, sx, sy, sz);
+            Matrix.multiplyMM(m, 0, matrix, 0, model, 0);
+            GLES20.glUniformMatrix4fv(mvp, 1, false, m, 0);
+            b.position(0); GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 36, b);
+            b.position(3); GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 36, b);
+            b.position(6); GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, b);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertices.length / 9);
+        }
+
+        private float[] boxVertices(float r, float g, float b) {
+            float[] out = new float[36 * 9];
+            float[][] faces = {
+                {-1,-1, 1, 1,-1, 1, 1,1,1, -1,1,1, 0,0,1},
+                {1,-1,-1, -1,-1,-1, -1,1,-1, 1,1,-1, 0,0,-1},
+                {-1,-1,-1, -1,-1,1, -1,1,1, -1,1,-1, -1,0,0},
+                {1,-1,1, 1,-1,-1, 1,1,-1, 1,1,1, 1,0,0},
+                {-1,1,1, 1,1,1, 1,1,-1, -1,1,-1, 0,1,0},
+                {-1,-1,-1, 1,-1,-1, 1,-1,1, -1,-1,1, 0,-1,0}
+            };
+            int n = 0;
+            for (float[] f : faces) {
+                int[] order = {0,1,2,0,2,3};
+                for (int k : order) {
+                    out[n++] = f[k*3]; out[n++] = f[k*3+1]; out[n++] = f[k*3+2];
+                    out[n++] = f[12]; out[n++] = f[13]; out[n++] = f[14];
+                    out[n++] = r; out[n++] = g; out[n++] = b;
+                }
+            }
+            return out;
         }
 
         private void loadMap(int id, float playerX, float playerZ) {

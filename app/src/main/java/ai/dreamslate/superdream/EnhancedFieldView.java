@@ -5,6 +5,7 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.view.Gravity;
+import android.view.View;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;

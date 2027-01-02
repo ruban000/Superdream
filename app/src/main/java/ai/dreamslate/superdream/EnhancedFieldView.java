@@ -26,7 +26,8 @@ final class EnhancedFieldView extends FrameLayout {
     private final FieldRenderer renderer;
     private final GLSurfaceView surface;
     private final TextView dialogue;
-    private final TextView battleHud;\n    private final TextView startMenuHud;
+    private final TextView battleHud;
+    private final TextView startMenuHud;
 
     EnhancedFieldView(Context context) {
         super(context);

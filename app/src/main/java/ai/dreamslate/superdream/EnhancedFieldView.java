@@ -150,6 +150,8 @@ final class EnhancedFieldView extends FrameLayout {
         private int program, position, normal, color, mvp, loadedMap = Integer.MIN_VALUE;
         private float loadedPlayerX = Float.NaN, loadedPlayerZ = Float.NaN;
         private List<Mesh> meshes = new ArrayList<>();
+        private List<Mesh> trainerModel = new ArrayList<>();
+        private boolean trainerLoadAttempted = false;
         private volatile boolean active = true;
         private TextView status;
         private volatile int[] battle;
@@ -262,8 +264,92 @@ final class EnhancedFieldView extends FrameLayout {
             GLES20.glDisableVertexAttribArray(color);
         }
 
+        private void loadTrainerModel() {
+            trainerLoadAttempted = true;
+            try {
+                JSONObject scene;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM,
+                        "humans/0/scene.json")) {
+                    scene = new JSONObject(new String(readAll(in), java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int bytes = scene.getInt("bytes");
+                if (bytes < 1 || bytes > 32 * 1024 * 1024) throw new IllegalArgumentException("Invalid trainer mesh size");
+                byte[] raw;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM,
+                        "humans/0/scene.bin")) { raw = readAll(in); }
+                if (raw.length != bytes) throw new IllegalArgumentException("Trainer mesh size mismatch");
+                ByteBuffer data = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                JSONArray chunks = scene.getJSONArray("chunks");
+                List<Mesh> loaded = new ArrayList<>();
+                for (int i = 0; i < chunks.length(); i++) {
+                    JSONObject chunk = chunks.getJSONObject(i);
+                    if (chunk.optInt("actor", -1) != 400) continue;
+                    int vertex = chunk.getInt("vertex"), start = chunk.getInt("start"), count = chunk.getInt("count");
+                    int vertexCount = (start - vertex) / 20;
+                    if (vertex < 0 || start <= vertex || (start - vertex) % 20 != 0 ||
+                            count < 3 || count % 3 != 0 || start > raw.length ||
+                            count > (raw.length - start) / 4 || vertexCount < 1)
+                        throw new IllegalArgumentException("Invalid trainer draw chunk");
+                    float[] vertices = new float[count * 9];
+                    int out = 0;
+                    for (int k = 0; k < count; k++) {
+                        int index = data.getInt(start + k * 4);
+                        if (index < 0 || index >= vertexCount) throw new IllegalArgumentException("Trainer index out of range");
+                        int v = vertex + index * 20;
+                        vertices[out++] = data.getShort(v) / 768f;
+                        vertices[out++] = data.getShort(v + 2) / 768f;
+                        vertices[out++] = data.getShort(v + 4) / 768f;
+                        vertices[out++] = ((data.get(v + 10) & 255) - 128) / 127f;
+                        vertices[out++] = ((data.get(v + 11) & 255) - 128) / 127f;
+                        vertices[out++] = ((data.get(v + 12) & 255) - 128) / 127f;
+                        float r = (data.get(v + 14) & 255) / 160f;
+                        float g = (data.get(v + 15) & 255) / 160f;
+                        float b = (data.get(v + 16) & 255) / 160f;
+                        vertices[out++] = Math.min(1f, r * r);
+                        vertices[out++] = Math.min(1f, g * g);
+                        vertices[out++] = Math.min(1f, b * b);
+                    }
+                    loaded.add(new Mesh(vertices));
+                }
+                trainerModel = loaded;
+                setStatus(loaded.isEmpty() ? "Trainer costume not present in installed graphics pack" :
+                        "Enhanced 3D field · authentic packed trainer mesh loaded");
+            } catch (Exception error) {
+                setStatus("Trainer model unavailable: " +
+                        (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()));
+            }
+        }
+
         private void drawHero(float x, float z, float[] matrix) {
-            // High-contrast, enlarged trainer placeholder until the iOS animated rig is ported.
+            // The iOS pack's authored player costume is humans/0. Decode its
+            // scene.bin chunks and render the real mesh instead of a cube proxy.
+            if (!trainerLoadAttempted) loadTrainerModel();
+            if (!trainerModel.isEmpty()) {
+                float[] model = new float[16], combined = new float[16];
+                Matrix.setIdentityM(model, 0);
+                Matrix.translateM(model, 0, x, 0f, z);
+                Matrix.multiplyMM(combined, 0, matrix, 0, model, 0);
+                GLES20.glUseProgram(program);
+                GLES20.glUniformMatrix4fv(mvp, 1, false, combined, 0);
+                GLES20.glEnableVertexAttribArray(position);
+                GLES20.glEnableVertexAttribArray(normal);
+                GLES20.glEnableVertexAttribArray(color);
+                for (Mesh part : trainerModel) {
+                    FloatBuffer data = part.data;
+                    data.position(0);
+                    GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 36, data);
+                    data.position(3);
+                    GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 36, data);
+                    data.position(6);
+                    GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, data);
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, part.count);
+                }
+                GLES20.glDisableVertexAttribArray(position);
+                GLES20.glDisableVertexAttribArray(normal);
+                GLES20.glDisableVertexAttribArray(color);
+                return;
+            }
+            // Visible fallback only when the selected graphics pack has no player mesh.
             drawBodyPart(x, z, 0.92f, 0.38f, 0.48f, 0.30f,
                     0.82f, 0.18f, 0.20f, matrix); // red cap
             drawBodyPart(x, z, 0.70f, 0.42f, 0.40f, 0.24f,

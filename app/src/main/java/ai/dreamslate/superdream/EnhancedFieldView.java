@@ -151,6 +151,15 @@ final class EnhancedFieldView extends FrameLayout {
 
     private static final class FieldRenderer implements GLSurfaceView.Renderer {
         private static final int SNAPSHOT_SIZE = 8 + 16 * 8;
+        private static final float[][] CUBE_FACES = {
+            {-1,-1, 1, 1,-1, 1, 1,1,1, -1,1,1, 0,0,1},
+            {1,-1,-1, -1,-1,-1, -1,1,-1, 1,1,-1, 0,0,-1},
+            {-1,-1,-1, -1,-1,1, -1,1,1, -1,1,-1, -1,0,0},
+            {1,-1,1, 1,-1,-1, 1,1,-1, 1,1,1, 1,0,0},
+            {-1,1,1, 1,1,1, 1,1,-1, -1,1,-1, 0,1,0},
+            {-1,-1,-1, 1,-1,-1, 1,-1,1, -1,-1,1, 0,-1,0}
+        };
+        private static final int[] CUBE_ORDER = {0,1,2,0,2,3};
         private final Context context;
         private final EnhancedFieldView owner;
         private final int[] snapshot = new int[SNAPSHOT_SIZE];
@@ -474,25 +483,23 @@ final class EnhancedFieldView extends FrameLayout {
         }
 
         private void fillBoxVertices(float r, float g, float b) {
-            float[] out = cubeVertices;
-            float[][] faces = {
-                {-1,-1, 1, 1,-1, 1, 1,1,1, -1,1,1, 0,0,1},
-                {1,-1,-1, -1,-1,-1, -1,1,-1, 1,1,-1, 0,0,-1},
-                {-1,-1,-1, -1,-1,1, -1,1,1, -1,1,-1, -1,0,0},
-                {1,-1,1, 1,-1,-1, 1,1,-1, 1,1,1, 1,0,0},
-                {-1,1,1, 1,1,1, 1,1,-1, -1,1,-1, 0,1,0},
-                {-1,-1,-1, 1,-1,-1, 1,-1,1, -1,-1,1, 0,-1,0}
-            };
             int n = 0;
-            for (float[] f : faces) {
-                int[] order = {0,1,2,0,2,3};
-                for (int k : order) {
-                    out[n++] = f[k*3]; out[n++] = f[k*3+1]; out[n++] = f[k*3+2];
-                    out[n++] = f[12]; out[n++] = f[13]; out[n++] = f[14];
-                    out[n++] = r; out[n++] = g; out[n++] = b;
+            for (float[] face : CUBE_FACES) {
+                for (int k : CUBE_ORDER) {
+                    cubeVertices[n++] = face[k*3];
+                    cubeVertices[n++] = face[k*3+1];
+                    cubeVertices[n++] = face[k*3+2];
+                    cubeVertices[n++] = face[12];
+                    cubeVertices[n++] = face[13];
+                    cubeVertices[n++] = face[14];
+                    cubeVertices[n++] = r;
+                    cubeVertices[n++] = g;
+                    cubeVertices[n++] = b;
                 }
             }
-            cubeBuffer.position(0); cubeBuffer.put(out); cubeBuffer.position(0);
+            cubeBuffer.position(0);
+            cubeBuffer.put(cubeVertices);
+            cubeBuffer.position(0);
         }
 
         private void loadMap(int id, float playerX, float playerZ) {

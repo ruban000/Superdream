@@ -43,6 +43,8 @@ public final class MainActivity extends Activity {
     private Runnable frameLoop;
     private File activeRom;
     private int[] framePixels;
+    private final int[] battleBuffer = new int[26];
+    private int enhancedRenderTick = 0;
     private Bitmap frameBitmap;
     private EnhancedFieldView enhancedView;
 
@@ -617,14 +619,18 @@ public final class MainActivity extends Activity {
             @Override public void run() {
                 if (!playing) return;
                 nativeStep(buttons);
-                if (nativeCopyFrame(framePixels)) {
+                boolean classicVisible = screen.getVisibility() == View.VISIBLE;
+                if (classicVisible && nativeCopyFrame(framePixels)) {
                     frameBitmap.setPixels(framePixels, 0, width, 0, 0, width, height);
-                    if (screen.getVisibility() == View.VISIBLE) screen.setImageBitmap(frameBitmap);
+                    screen.setImageBitmap(frameBitmap);
                 }
-                if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE)
-                    enhancedView.updateDialogue(nativeReadEmeraldDialogue());
-                    int[] battle = new int[26];
-                    enhancedView.updateBattle(nativeReadEmeraldBattle(battle) ? battle : null);
+                if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE) {
+                    if ((enhancedRenderTick++ & 1) == 0) {
+                        enhancedView.updateDialogue(nativeReadEmeraldDialogue());
+                        enhancedView.updateBattle(nativeReadEmeraldBattle(battleBuffer) ? battleBuffer : null);
+                        enhancedView.requestRender();
+                    }
+                }
                 handler.postDelayed(this, 16);
             }
         };

@@ -531,7 +531,6 @@ public final class MainActivity extends Activity {
 
         screen = new ImageView(this);
         screen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        screen.setFilterBitmap(true);
         screen.setBackgroundColor(Color.BLACK);
         screen.setVisibility(View.GONE);
         root.addView(screen, new FrameLayout.LayoutParams(-1, -1));

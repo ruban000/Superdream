@@ -35,7 +35,7 @@ final class EnhancedFieldView extends FrameLayout {
         surface.setEGLContextClientVersion(2);
         renderer = new FieldRenderer(context, this);
         surface.setRenderer(renderer);
-        surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         addView(surface, new LayoutParams(-1, -1));
         TextView status = new TextView(context);
         status.setText("ENHANCED FIELD · loading live Emerald scene");
@@ -111,11 +111,19 @@ final class EnhancedFieldView extends FrameLayout {
         }
     }
 
+    private final int[] lastBattleHud = new int[26];
+    private boolean hasBattleHud = false;
     void updateBattle(int[] value) {
-        renderer.setBattle(value);
         if (value == null || value.length < 26 || value[0] != 0x53444254) {
-            battleHud.setVisibility(View.GONE); return;
+            if (hasBattleHud) { hasBattleHud = false; renderer.setBattle(null); battleHud.setVisibility(View.GONE); }
+            return;
         }
+        boolean changed = !hasBattleHud;
+        for (int i=0; i<26 && !changed; i++) changed = lastBattleHud[i] != value[i];
+        if (!changed) return;
+        System.arraycopy(value, 0, lastBattleHud, 0, 26);
+        hasBattleHud = true;
+        renderer.setBattle(lastBattleHud);
         StringBuilder line = new StringBuilder("ENHANCED BATTLE");
         int count=Math.min(4,Math.max(0,value[3]));
         for(int i=0;i<count;i++){
@@ -127,7 +135,8 @@ final class EnhancedFieldView extends FrameLayout {
         battleHud.setText(line.toString()); battleHud.setVisibility(View.VISIBLE);
     }
 
-    void resume() { renderer.active = true; surface.onResume(); }
+    void resume() { renderer.active = true; surface.onResume(); surface.requestRender(); }
+    void requestRender() { if (renderer.active) surface.requestRender(); }
     void pause() { renderer.active = false; surface.onPause(); }
 
     private static final class Mesh {
@@ -157,6 +166,10 @@ final class EnhancedFieldView extends FrameLayout {
         private volatile boolean active = true;
         private TextView status;
         private volatile int[] battle;
+        private final float[] battleP=new float[16], battleV=new float[16], battleVP=new float[16];
+        private final float[] reusableModel=new float[16], reusableCombined=new float[16];
+        private final float[] cubeVertices=new float[36*9];
+        private final FloatBuffer cubeBuffer=ByteBuffer.allocateDirect(36*9*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
         FieldRenderer(Context context, EnhancedFieldView owner) {
             this.context = context.getApplicationContext();
@@ -248,16 +261,15 @@ final class EnhancedFieldView extends FrameLayout {
         // body meshes remain stand-ins until the iOS rig and move-animation system is ported.
         private void drawBattle(int[] state) {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
-            float[] p=new float[16], v=new float[16], vpBattle=new float[16];
-            Matrix.orthoM(p,0,-8.2f,8.2f,-5.2f,5.2f,0.1f,80f);
-            Matrix.setLookAtM(v,0,0f,8.5f,12f,0f,0.2f,0f,0f,1f,0f);
-            Matrix.multiplyMM(vpBattle,0,p,0,v,0);
+            Matrix.orthoM(battleP,0,-8.2f,8.2f,-5.2f,5.2f,0.1f,80f);
+            Matrix.setLookAtM(battleV,0,0f,8.5f,12f,0f,0.2f,0f,0f,1f,0f);
+            Matrix.multiplyMM(battleVP,0,battleP,0,battleV,0);
             GLES20.glUseProgram(program);
             GLES20.glEnableVertexAttribArray(position); GLES20.glEnableVertexAttribArray(normal);
             GLES20.glEnableVertexAttribArray(color);
-            drawBodyPart(0f,0f,-0.22f,6.7f,0.22f,4.0f,0.20f,0.34f,0.30f,vpBattle);
-            drawBodyPart(-3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.24f,0.52f,0.40f,vpBattle);
-            drawBodyPart(3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.48f,0.30f,0.28f,vpBattle);
+            drawBodyPart(0f,0f,-0.22f,6.7f,0.22f,4.0f,0.20f,0.34f,0.30f,battleVP);
+            drawBodyPart(-3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.24f,0.52f,0.40f,battleVP);
+            drawBodyPart(3.6f,0f,0.02f,2.1f,0.10f,1.25f,0.48f,0.30f,0.28f,battleVP);
             int count=Math.min(4,Math.max(0,state[3]));
             for(int i=0;i<count;i++){
                 int b=4+i*5; float x=(i%2==0?-3.6f:3.6f)+(i>=2?(i%2==0?0.7f:-0.7f):0f);
@@ -266,13 +278,13 @@ final class EnhancedFieldView extends FrameLayout {
                 float red=i%2==0?0.20f:0.82f, green=i%2==0?0.68f:0.30f, blue=i%2==0?0.92f:0.24f;
                 List<Mesh> authentic = loadSpeciesModel(state[b]);
                 if (!authentic.isEmpty()) {
-                    drawPackedModel(authentic, x, z, 0.82f, vpBattle);
+                    drawPackedModel(authentic, x, z, 0.82f, battleVP);
                 } else {
-                    drawBodyPart(x,z,0.90f,0.78f,0.88f,0.72f,red*Math.max(.2f,hp),green*Math.max(.2f,hp),blue*Math.max(.2f,hp),vpBattle);
-                    drawBodyPart(x,z,1.75f,0.58f,0.52f,0.55f,red,green,blue,vpBattle);
+                    drawBodyPart(x,z,0.90f,0.78f,0.88f,0.72f,red*Math.max(.2f,hp),green*Math.max(.2f,hp),blue*Math.max(.2f,hp),battleVP);
+                    drawBodyPart(x,z,1.75f,0.58f,0.52f,0.55f,red,green,blue,battleVP);
                 }
-                drawBodyPart(x,z+0.92f,0.12f,0.82f,0.08f,0.10f,0.10f,0.10f,0.12f,vpBattle);
-                if(hp>0) drawBodyPart(x-0.82f+0.82f*hp,z+0.92f,0.14f,0.82f*hp,0.09f,0.11f,0.22f,0.88f,0.42f,vpBattle);
+                drawBodyPart(x,z+0.92f,0.12f,0.82f,0.08f,0.10f,0.10f,0.10f,0.12f,battleVP);
+                if(hp>0) drawBodyPart(x-0.82f+0.82f*hp,z+0.92f,0.14f,0.82f*hp,0.09f,0.11f,0.22f,0.88f,0.42f,battleVP);
             }
             setStatus("Enhanced battle court · live Emerald state · rig/animation port pending");
             GLES20.glDisableVertexAttribArray(position); GLES20.glDisableVertexAttribArray(normal);
@@ -386,12 +398,11 @@ final class EnhancedFieldView extends FrameLayout {
         }
 
         private void drawPackedModel(List<Mesh> parts, float x, float z, float scale, float[] camera) {
-            float[] model=new float[16], combined=new float[16];
-            Matrix.setIdentityM(model,0);
-            Matrix.translateM(model,0,x,0f,z);
-            Matrix.scaleM(model,0,scale,scale,scale);
-            Matrix.multiplyMM(combined,0,camera,0,model,0);
-            GLES20.glUniformMatrix4fv(mvp,1,false,combined,0);
+            Matrix.setIdentityM(reusableModel,0);
+            Matrix.translateM(reusableModel,0,x,0f,z);
+            Matrix.scaleM(reusableModel,0,scale,scale,scale);
+            Matrix.multiplyMM(reusableCombined,0,camera,0,reusableModel,0);
+            GLES20.glUniformMatrix4fv(mvp,1,false,reusableCombined,0);
             for(Mesh part:parts) {
                 FloatBuffer data=part.data; data.position(0);
                 GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,36,data);
@@ -408,12 +419,11 @@ final class EnhancedFieldView extends FrameLayout {
             // scene.bin chunks and render the real mesh instead of a cube proxy.
             if (!trainerLoadAttempted) loadTrainerModel();
             if (!trainerModel.isEmpty()) {
-                float[] model = new float[16], combined = new float[16];
-                Matrix.setIdentityM(model, 0);
-                Matrix.translateM(model, 0, x, 0f, z);
-                Matrix.multiplyMM(combined, 0, matrix, 0, model, 0);
+                Matrix.setIdentityM(reusableModel, 0);
+                Matrix.translateM(reusableModel, 0, x, 0f, z);
+                Matrix.multiplyMM(reusableCombined, 0, matrix, 0, reusableModel, 0);
                 GLES20.glUseProgram(program);
-                GLES20.glUniformMatrix4fv(mvp, 1, false, combined, 0);
+                GLES20.glUniformMatrix4fv(mvp, 1, false, reusableCombined, 0);
                 GLES20.glEnableVertexAttribArray(position);
                 GLES20.glEnableVertexAttribArray(normal);
                 GLES20.glEnableVertexAttribArray(color);
@@ -451,24 +461,20 @@ final class EnhancedFieldView extends FrameLayout {
 
         private void drawBodyPart(float x, float z, float y, float sx, float sy, float sz,
                                   float red, float green, float blue, float[] matrix) {
-            float[] vertices = boxVertices(red, green, blue);
-            FloatBuffer b = ByteBuffer.allocateDirect(vertices.length * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
-            b.put(vertices).position(0);
-            float[] model = new float[16], m = new float[16];
-            Matrix.setIdentityM(model, 0);
-            Matrix.translateM(model, 0, x, y, z);
-            Matrix.scaleM(model, 0, sx, sy, sz);
-            Matrix.multiplyMM(m, 0, matrix, 0, model, 0);
-            GLES20.glUniformMatrix4fv(mvp, 1, false, m, 0);
-            b.position(0); GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 36, b);
-            b.position(3); GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 36, b);
-            b.position(6); GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, b);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertices.length / 9);
+            fillBoxVertices(red, green, blue);
+            Matrix.setIdentityM(reusableModel, 0);
+            Matrix.translateM(reusableModel, 0, x, y, z);
+            Matrix.scaleM(reusableModel, 0, sx, sy, sz);
+            Matrix.multiplyMM(reusableCombined, 0, matrix, 0, reusableModel, 0);
+            GLES20.glUniformMatrix4fv(mvp, 1, false, reusableCombined, 0);
+            cubeBuffer.position(0); GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 36, cubeBuffer);
+            cubeBuffer.position(3); GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 36, cubeBuffer);
+            cubeBuffer.position(6); GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, cubeBuffer);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36);
         }
 
-        private float[] boxVertices(float r, float g, float b) {
-            float[] out = new float[36 * 9];
+        private void fillBoxVertices(float r, float g, float b) {
+            float[] out = cubeVertices;
             float[][] faces = {
                 {-1,-1, 1, 1,-1, 1, 1,1,1, -1,1,1, 0,0,1},
                 {1,-1,-1, -1,-1,-1, -1,1,-1, 1,1,-1, 0,0,-1},
@@ -486,7 +492,7 @@ final class EnhancedFieldView extends FrameLayout {
                     out[n++] = r; out[n++] = g; out[n++] = b;
                 }
             }
-            return out;
+            cubeBuffer.position(0); cubeBuffer.put(out); cubeBuffer.position(0);
         }
 
         private void loadMap(int id, float playerX, float playerZ) {

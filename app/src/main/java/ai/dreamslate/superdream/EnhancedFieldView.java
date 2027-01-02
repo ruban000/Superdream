@@ -26,7 +26,7 @@ final class EnhancedFieldView extends FrameLayout {
     private final FieldRenderer renderer;
     private final GLSurfaceView surface;
     private final TextView dialogue;
-    private final TextView battleHud;
+    private final TextView battleHud;\n    private final TextView startMenuHud;
 
     EnhancedFieldView(Context context) {
         super(context);
@@ -74,6 +74,20 @@ final class EnhancedFieldView extends FrameLayout {
         dialogueParams.rightMargin = dp(18);
         dialogueParams.bottomMargin = dp(16);
         addView(dialogue, dialogueParams);
+        startMenuHud = new TextView(context);
+        startMenuHud.setTextColor(0xfffff3d7);
+        startMenuHud.setTextSize(17);
+        startMenuHud.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        startMenuHud.setGravity(Gravity.CENTER_VERTICAL);
+        startMenuHud.setPadding(dp(22), dp(18), dp(22), dp(18));
+        GradientDrawable startPanel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xf02c405c, 0xf0101929});
+        startPanel.setCornerRadius(dp(15)); startPanel.setStroke(dp(1), 0xffd6ad63);
+        startMenuHud.setBackground(startPanel);
+        startMenuHud.setVisibility(View.GONE);
+        LayoutParams startParams = new LayoutParams(dp(245), -2, Gravity.TOP | Gravity.RIGHT);
+        startParams.topMargin=dp(58); startParams.rightMargin=dp(18);
+        addView(startMenuHud, startParams);
         battleHud = new TextView(context);
         battleHud.setTextColor(0xfffff4df); battleHud.setTextSize(15);
         battleHud.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -109,6 +123,29 @@ final class EnhancedFieldView extends FrameLayout {
                 dialogue.animate().alpha(1f).setDuration(150).start();
             }
         }
+    }
+
+    private final int[] lastStartMenu = new int[11];
+    private boolean hasStartMenu = false;
+    void updateStartMenu(int[] value) {
+        if (value == null || value.length < 11 || value[0] != 0x5344534d) {
+            if (hasStartMenu) { hasStartMenu=false; startMenuHud.setVisibility(View.GONE); }
+            return;
+        }
+        boolean changed=!hasStartMenu;
+        for(int i=0;i<11 && !changed;i++) changed=lastStartMenu[i]!=value[i];
+        if(!changed) return;
+        System.arraycopy(value,0,lastStartMenu,0,11); hasStartMenu=true;
+        String[] labels={"POKÉDEX","POKÉMON","BAG","POKÉNAV","TRAINER CARD","SAVE","OPTIONS","EXIT","RETIRE","UNKNOWN","UNKNOWN","UNKNOWN","BAG"};
+        StringBuilder out=new StringBuilder("MENU");
+        int count=Math.min(8,Math.max(0,value[1]));
+        for(int i=0;i<count;i++){
+            int action=value[3+i];
+            String label=action>=0 && action<labels.length ? labels[action] : "—";
+            out.append(i==value[2] ? "\\n›  " : "\\n    ").append(label);
+        }
+        startMenuHud.setText(out.toString());
+        startMenuHud.setVisibility(View.VISIBLE);
     }
 
     private final int[] lastBattleHud = new int[26];

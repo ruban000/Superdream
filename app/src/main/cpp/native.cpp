@@ -203,6 +203,37 @@ Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldDialogue(JNIEnv *env
     return env->NewStringUTF(out.c_str());
 }
 
+// Read the cartridge-owned Emerald Start menu. Android only presents it;
+// the original game still owns selection, transitions and button handling.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldStartMenu(JNIEnv *env, jclass, jintArray destination) {
+    if (!destination || env->GetArrayLength(destination) < 11) return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(coreMutex);
+    const GameReadPort *r = gameReadFrame();
+    if (!r || !r->advanced || r->crc32 != 0x1f1c08fb ||
+        r->word(0x030022c4) != 0x08085e5d || !r->byte(0x03000f2c)) return JNI_FALSE;
+    bool taskFound = false;
+    for (unsigned i=0; i<16; ++i) {
+        const unsigned t=0x03005e00+i*40;
+        if (!r->byte(t+4)) continue;
+        const unsigned fn=r->word(t);
+        if (fn==0x0809f9b5 || fn==0x0809fa35 || fn==0x080af661) { taskFound=true; break; }
+    }
+    if (!taskFound) return JNI_FALSE;
+    const unsigned count=r->byte(0x0203760f), cursor=r->byte(0x0203760e);
+    if (count<5 || count>8 || cursor>=count ||
+        r->byte(0x0203cd92)!=cursor || r->byte(0x0203cd94)!=count-1) return JNI_FALSE;
+    jint out[11]={}; out[0]=0x5344534d; out[1]=static_cast<jint>(count); out[2]=static_cast<jint>(cursor);
+    for (unsigned i=0;i<count;i++) {
+        const unsigned action=r->byte(0x02037610+i);
+        if (action>12) return JNI_FALSE;
+        if (i && action<=static_cast<unsigned>(out[3+i-1])) return JNI_FALSE;
+        out[3+i]=static_cast<jint>(action);
+    }
+    env->SetIntArrayRegion(destination,0,11,out);
+    return JNI_TRUE;
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_ai_dreamslate_superdream_MainActivity_nativeWidth(JNIEnv *, jclass) {
     std::lock_guard<std::mutex> lock(coreMutex); return gameWidth();

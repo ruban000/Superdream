@@ -214,3 +214,36 @@ extern "C" JNIEXPORT void JNICALL
 Java_ai_dreamslate_superdream_MainActivity_nativeClose(JNIEnv *, jclass) {
     std::lock_guard<std::mutex> lock(coreMutex); gameClose();
 }
+
+
+// Read the active local Emerald battle directly from the live GBA battle structs.
+// Layout mirrors BattleReader.c; this is read-only and only accepts English Emerald rev 0.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_ai_dreamslate_superdream_MainActivity_nativeReadEmeraldBattle(JNIEnv *env, jclass, jintArray destination) {
+    if (!destination || env->GetArrayLength(destination) < 26) return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(coreMutex);
+    const GameReadPort *r = gameReadFrame();
+    if (!r || !r->advanced || r->crc32 != 0x1f1c08fb ||
+        r->word(0x030022c4) != 0x08038421) return JNI_FALSE;
+    jint out[26] = {};
+    out[0] = 0x53444254; // SDBT
+    out[1] = 1;
+    out[2] = static_cast<jint>(r->word(0x02022fec));
+    int count = std::min(4, static_cast<int>(r->byte(0x0202406c)));
+    if (count < 1) return JNI_FALSE;
+    out[3] = count;
+    for (int i = 0; i < count; ++i) {
+        const unsigned p = 0x02024084 + 88 * i;
+        const int species = r->half(p);
+        const int hp = r->half(p + 40);
+        const int level = r->byte(p + 42);
+        const int maxHp = r->half(p + 44);
+        if (species < 1 || species > 411 || hp > maxHp || maxHp < 1 || level < 1 || level > 100)
+            return JNI_FALSE;
+        const int b = 4 + i * 5;
+        out[b] = species; out[b + 1] = hp; out[b + 2] = maxHp;
+        out[b + 3] = level; out[b + 4] = (i & 1);
+    }
+    env->SetIntArrayRegion(destination, 0, 26, out);
+    return JNI_TRUE;
+}

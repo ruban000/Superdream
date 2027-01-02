@@ -43,7 +43,8 @@ public final class MainActivity extends Activity {
     private Runnable frameLoop;
     private File activeRom;
     private int[] framePixels;
-    private final int[] battleBuffer = new int[26];\n    private final int[] startMenuBuffer = new int[11];
+    private final int[] battleBuffer = new int[26];
+    private final int[] startMenuBuffer = new int[11];
     private int enhancedRenderTick = 0;
     private Bitmap frameBitmap;
     private EnhancedFieldView enhancedView;
@@ -54,7 +55,8 @@ public final class MainActivity extends Activity {
     private static native boolean nativeCopyFrame(int[] destination);
     static native boolean nativeReadEmeraldField(int[] destination);
     private static native String nativeReadEmeraldDialogue();
-    static native boolean nativeReadEmeraldBattle(int[] destination);\n    static native boolean nativeReadEmeraldStartMenu(int[] destination);
+    static native boolean nativeReadEmeraldBattle(int[] destination);
+    static native boolean nativeReadEmeraldStartMenu(int[] destination);
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();
@@ -627,7 +629,8 @@ public final class MainActivity extends Activity {
                 if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE) {
                     if ((enhancedRenderTick++ & 1) == 0) {
                         enhancedView.updateDialogue(nativeReadEmeraldDialogue());
-                        enhancedView.updateBattle(nativeReadEmeraldBattle(battleBuffer) ? battleBuffer : null);\n                        enhancedView.updateStartMenu(nativeReadEmeraldStartMenu(startMenuBuffer) ? startMenuBuffer : null);
+                        enhancedView.updateBattle(nativeReadEmeraldBattle(battleBuffer) ? battleBuffer : null);
+                        enhancedView.updateStartMenu(nativeReadEmeraldStartMenu(startMenuBuffer) ? startMenuBuffer : null);
                         enhancedView.requestRender();
                     }
                 }

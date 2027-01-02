@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private static native boolean nativeCopyFrame(int[] destination);
     static native boolean nativeReadEmeraldField(int[] destination);
     private static native String nativeReadEmeraldDialogue();
+    static native boolean nativeReadEmeraldBattle(int[] destination);
     private static native int nativeWidth();
     private static native int nativeHeight();
     private static native void nativeClose();
@@ -622,6 +623,8 @@ public final class MainActivity extends Activity {
                 }
                 if (enhancedView != null && enhancedView.getVisibility() == View.VISIBLE)
                     enhancedView.updateDialogue(nativeReadEmeraldDialogue());
+                    int[] battle = new int[26];
+                    enhancedView.updateBattle(nativeReadEmeraldBattle(battle) ? battle : null);
                 handler.postDelayed(this, 16);
             }
         };

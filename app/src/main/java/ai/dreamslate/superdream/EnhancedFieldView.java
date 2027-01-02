@@ -190,9 +190,17 @@ final class EnhancedFieldView extends FrameLayout {
             Matrix.orthoM(projection, 0, -halfHeight * aspect, halfHeight * aspect, -halfHeight, halfHeight, 0.1f, 240f);
         }
 
+        void setBattle(int[] value) { battle = value == null ? null : value.clone(); }
+
         @Override public void onDrawFrame(javax.microedition.khronos.opengles.GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
             if (!active || program == 0) return;
+            int[] currentBattle = battle;
+            if (currentBattle != null && currentBattle.length >= 26 &&
+                    currentBattle[0] == 0x53444254 && currentBattle[1] != 0) {
+                drawBattle(currentBattle);
+                return;
+            }
             if (!MainActivity.nativeReadEmeraldField(snapshot) || snapshot[0] != 0x5344454d) {
                 setStatus("Enhanced view is waiting for a supported Emerald field map");
                 return;

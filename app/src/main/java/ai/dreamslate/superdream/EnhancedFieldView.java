@@ -174,7 +174,8 @@ final class EnhancedFieldView extends FrameLayout {
             if (map != loadedMap || Float.isNaN(loadedPlayerX) ||
                     Math.abs(px-loadedPlayerX)>20f || Math.abs(pz-loadedPlayerZ)>20f) loadMap(map, px, pz);
             if (meshes.isEmpty()) return;
-            Matrix.setLookAtM(view, 0, px + 8.5f, 12f, pz + 8.5f, px, 0.8f, pz, 0f, 1f, 0f);
+            // Keep the camera aligned to the map axes instead of looking diagonally across them.
+            Matrix.setLookAtM(view, 0, px, 12f, pz + 9.5f, px, 0.8f, pz, 0f, 1f, 0f);
             Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(mvp, 1, false, vp, 0);
@@ -191,25 +192,29 @@ final class EnhancedFieldView extends FrameLayout {
                 GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 36, data);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.count);
             }
+            // The terrain pack may contain tall props at the player coordinate. Draw the
+            // trainer as a foreground actor so it cannot disappear inside those meshes.
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST);
             drawHero(px, pz, vp);
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             GLES20.glDisableVertexAttribArray(position);
             GLES20.glDisableVertexAttribArray(normal);
             GLES20.glDisableVertexAttribArray(color);
         }
 
         private void drawHero(float x, float z, float[] matrix) {
-            // Readable low-poly trainer silhouette until a licensed animated trainer rig is available.
-            drawBodyPart(x, z, 0.92f, 0.30f, 0.42f, 0.24f,
+            // High-contrast, enlarged trainer placeholder until the iOS animated rig is ported.
+            drawBodyPart(x, z, 0.92f, 0.38f, 0.48f, 0.30f,
                     0.82f, 0.18f, 0.20f, matrix); // red cap
-            drawBodyPart(x, z, 0.70f, 0.34f, 0.34f, 0.18f,
+            drawBodyPart(x, z, 0.70f, 0.42f, 0.40f, 0.24f,
                     0.92f, 0.72f, 0.48f, matrix); // face
-            drawBodyPart(x, z, 0.42f, 0.42f, 0.28f, 0.34f,
+            drawBodyPart(x, z, 0.42f, 0.50f, 0.34f, 0.42f,
                     0.12f, 0.48f, 0.92f, matrix); // jacket
-            drawBodyPart(x - 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f,
+            drawBodyPart(x - 0.24f, z, 0.40f, 0.15f, 0.36f, 0.16f,
                     0.92f, 0.72f, 0.48f, matrix);
             drawBodyPart(x + 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f,
                     0.92f, 0.72f, 0.48f, matrix);
-            drawBodyPart(x - 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f,
+            drawBodyPart(x - 0.12f, z, 0.12f, 0.16f, 0.40f, 0.18f,
                     0.12f, 0.16f, 0.28f, matrix);
             drawBodyPart(x + 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f,
                     0.12f, 0.16f, 0.28f, matrix);

@@ -247,7 +247,7 @@ final class EnhancedFieldView extends FrameLayout {
             GLES20.glViewport(0, 0, width, height);
             float aspect = Math.max(0.5f, width / (float)Math.max(1, height));
             float halfHeight = 7.5f;
-            Matrix.orthoM(projection, 0, -halfHeight * aspect, halfHeight * aspect, -halfHeight, halfHeight, 0.1f, 240f);
+            Matrix.orthoM(projection, 0, -halfHeight * aspect, halfHeight * aspect, -halfHeight, halfHeight, 0.1f, 1000f);
         }
 
         void setBattle(int[] value) { battle = value == null ? null : value.clone(); }

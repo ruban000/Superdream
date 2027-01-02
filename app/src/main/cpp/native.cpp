@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <jni.h>
 #include <cstdint>
 #include <string>

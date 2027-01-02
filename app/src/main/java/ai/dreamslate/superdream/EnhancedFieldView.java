@@ -272,7 +272,9 @@ final class EnhancedFieldView extends FrameLayout {
                 int b = 8 + i * 8;
                 if (snapshot[b] == 255) { px = snapshot[b + 1]; pz = snapshot[b + 2]; break; }
             }
-            if (map != loadedMap) loadMap(map, px, pz);
+            float movedX = px - loadedPlayerX, movedZ = pz - loadedPlayerZ;
+            if (map != loadedMap || !Float.isFinite(loadedPlayerX) ||
+                    movedX * movedX + movedZ * movedZ > 144f) loadMap(map, px, pz);
             loadedPlayerX = px; loadedPlayerZ = pz;
             if (meshes.isEmpty()) return;
             // Keep the camera aligned to the map axes instead of looking diagonally across them.
@@ -562,22 +564,42 @@ final class EnhancedFieldView extends FrameLayout {
                 JSONArray chunks = header.getJSONArray("chunks");
                 ByteBuffer data = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
 
-                // The iOS renderer loads the complete region mesh and then culls
-                // individual chunks against the camera. Do not truncate Android
-                // maps to a player-centred radius or a nearest-chunk index budget.
-                long totalIndices = 0;
-                for (int i = 0; i < chunks.length(); i++) {
-                    JSONObject chunk = chunks.getJSONObject(i);
-                    int count = chunk.getInt("count");
-                    if (count <= 0 || count % 3 != 0) throw new IllegalArgumentException("Invalid region triangle count");
-                    totalIndices += count;
-                    if (totalIndices > 12000000L) {
-                        throw new IllegalArgumentException("This map exceeds the safe full-map geometry budget (12 million indices)");
+                // Decode only chunks around the live player. Expanding a 12-million
+                // index map into 9-float vertices can allocate >400 MB and trigger
+                // Android's low-memory killer. Keep the CPU mesh budget bounded and
+                // refresh the window as the player moves.
+                final long maxWindowIndices = 750000L;
+                final float windowRadius = 52f;
+                final float radiusSquared = windowRadius * windowRadius;
+                final class Candidate {
+                    final int index; final float distance; final int count;
+                    Candidate(int index, float distance, int count) {
+                        this.index=index; this.distance=distance; this.count=count;
                     }
                 }
+                List<Candidate> candidates = new ArrayList<>(chunks.length());
+                for (int i=0; i<chunks.length(); i++) {
+                    JSONObject chunk=chunks.getJSONObject(i);
+                    int count=chunk.getInt("count");
+                    if (count<=0 || count%3!=0) throw new IllegalArgumentException("Invalid region triangle count");
+                    float dx=(float)chunk.getDouble("x")-playerX;
+                    float dz=(float)chunk.getDouble("z")-playerZ;
+                    candidates.add(new Candidate(i,dx*dx+dz*dz,count));
+                }
+                java.util.Collections.sort(candidates,(a,b)->Float.compare(a.distance,b.distance));
+                List<Integer> selected = new ArrayList<>();
+                long selectedIndices=0;
+                for (Candidate candidate : candidates) {
+                    if (candidate.distance > radiusSquared || selectedIndices + candidate.count > maxWindowIndices) continue;
+                    selected.add(candidate.index);
+                    selectedIndices += candidate.count;
+                }
+                // Always show the nearest chunk even if its geometry alone exceeds
+                // the normal window budget; the subsequent validation still applies.
+                if (selected.isEmpty() && !candidates.isEmpty()) selected.add(candidates.get(0).index);
 
-                List<Mesh> completeMap = new ArrayList<>(chunks.length());
-                for (int chunkIndex = 0; chunkIndex < chunks.length(); chunkIndex++) {
+                List<Mesh> completeMap = new ArrayList<>(selected.size());
+                for (int chunkIndex : selected) {
                     JSONObject chunk = chunks.getJSONObject(chunkIndex);
                     int start = chunk.getInt("start"), count = chunk.getInt("count"), vertex = chunk.getInt("vertex");
                     int vertexCount = (start - vertex) / 20;
@@ -625,7 +647,7 @@ final class EnhancedFieldView extends FrameLayout {
                 }
                 meshes = completeMap;
                 setStatus("Enhanced 3D field · " + (townOrigin ? "town origin" : "map " + stem) +
-                        " · full map loaded · " + completeMap.size() + "/" + chunks.length() + " chunks");
+                        " · nearby terrain loaded · " + completeMap.size() + "/" + chunks.length() + " chunks");
             } catch (Exception error) {
                 meshes = new ArrayList<>();
                 setStatus("Full 3D map unavailable: " +

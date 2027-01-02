@@ -199,19 +199,19 @@ final class EnhancedFieldView extends FrameLayout {
 
         private void drawHero(float x, float z, float[] matrix) {
             // Readable low-poly trainer silhouette until a licensed animated trainer rig is available.
-            drawBodyPart(x, z, 0.92f, 0.30f, 0.42f, 0.24f, 0.30f, 0.24f,
+            drawBodyPart(x, z, 0.92f, 0.30f, 0.42f, 0.24f,
                     0.82f, 0.18f, 0.20f, matrix); // red cap
-            drawBodyPart(x, z, 0.70f, 0.34f, 0.34f, 0.18f, 0.18f, 0.18f,
+            drawBodyPart(x, z, 0.70f, 0.34f, 0.34f, 0.18f,
                     0.92f, 0.72f, 0.48f, matrix); // face
-            drawBodyPart(x, z, 0.42f, 0.42f, 0.28f, 0.34f, 0.48f, 0.20f,
+            drawBodyPart(x, z, 0.42f, 0.42f, 0.28f, 0.34f,
                     0.12f, 0.48f, 0.92f, matrix); // jacket
-            drawBodyPart(x - 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f, 0.40f, 0.14f,
+            drawBodyPart(x - 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f,
                     0.92f, 0.72f, 0.48f, matrix);
-            drawBodyPart(x + 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f, 0.40f, 0.14f,
+            drawBodyPart(x + 0.24f, z, 0.40f, 0.12f, 0.30f, 0.12f,
                     0.92f, 0.72f, 0.48f, matrix);
-            drawBodyPart(x - 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f, 0.46f, 0.16f,
+            drawBodyPart(x - 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f,
                     0.12f, 0.16f, 0.28f, matrix);
-            drawBodyPart(x + 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f, 0.46f, 0.16f,
+            drawBodyPart(x + 0.12f, z, 0.12f, 0.13f, 0.34f, 0.14f,
                     0.12f, 0.16f, 0.28f, matrix);
         }
 

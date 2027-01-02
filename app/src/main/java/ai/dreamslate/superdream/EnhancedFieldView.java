@@ -152,6 +152,8 @@ final class EnhancedFieldView extends FrameLayout {
         private List<Mesh> meshes = new ArrayList<>();
         private List<Mesh> trainerModel = new ArrayList<>();
         private boolean trainerLoadAttempted = false;
+        private final java.util.Map<Integer, List<Mesh>> speciesModels = new java.util.HashMap<>();
+        private final java.util.Set<Integer> speciesLoadAttempted = new java.util.HashSet<>();
         private volatile boolean active = true;
         private TextView status;
         private volatile int[] battle;
@@ -254,8 +256,13 @@ final class EnhancedFieldView extends FrameLayout {
                 float z=i<2?(i%2==0?1.3f:-1.3f):(i%2==0?0.3f:-0.3f);
                 float hp=state[b+2]>0?Math.max(0f,Math.min(1f,state[b+1]/(float)state[b+2])):0f;
                 float red=i%2==0?0.20f:0.82f, green=i%2==0?0.68f:0.30f, blue=i%2==0?0.92f:0.24f;
-                drawBodyPart(x,z,0.90f,0.78f,0.88f,0.72f,red*Math.max(.2f,hp),green*Math.max(.2f,hp),blue*Math.max(.2f,hp),vpBattle);
-                drawBodyPart(x,z,1.75f,0.58f,0.52f,0.55f,red,green,blue,vpBattle);
+                List<Mesh> authentic = loadSpeciesModel(state[b]);
+                if (!authentic.isEmpty()) {
+                    drawPackedModel(authentic, x, z, 0.82f, vpBattle);
+                } else {
+                    drawBodyPart(x,z,0.90f,0.78f,0.88f,0.72f,red*Math.max(.2f,hp),green*Math.max(.2f,hp),blue*Math.max(.2f,hp),vpBattle);
+                    drawBodyPart(x,z,1.75f,0.58f,0.52f,0.55f,red,green,blue,vpBattle);
+                }
                 drawBodyPart(x,z+0.92f,0.12f,0.82f,0.08f,0.10f,0.10f,0.10f,0.12f,vpBattle);
                 if(hp>0) drawBodyPart(x-0.82f+0.82f*hp,z+0.92f,0.14f,0.82f*hp,0.09f,0.11f,0.22f,0.88f,0.42f,vpBattle);
             }
@@ -317,6 +324,74 @@ final class EnhancedFieldView extends FrameLayout {
             } catch (Exception error) {
                 setStatus("Trainer model unavailable: " +
                         (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()));
+            }
+        }
+
+        private List<Mesh> loadSpeciesModel(int species) {
+            if (speciesLoadAttempted.contains(species)) return speciesModels.getOrDefault(species, java.util.Collections.emptyList());
+            speciesLoadAttempted.add(species);
+            List<Mesh> loaded = new ArrayList<>();
+            try {
+                String root = "dex/" + species + "/";
+                JSONObject scene;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM, root + "scene.json")) {
+                    scene = new JSONObject(new String(readAll(in), java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int bytes = scene.getInt("bytes");
+                if (bytes < 1 || bytes > 48 * 1024 * 1024) throw new IllegalArgumentException("Invalid Pokémon mesh size");
+                byte[] raw;
+                try (InputStream in = GraphicsPackStorage.open(context, GraphicsPackCatalog.ROM, root + "scene.bin")) { raw = readAll(in); }
+                if (raw.length != bytes) throw new IllegalArgumentException("Pokémon mesh size mismatch");
+                ByteBuffer data = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+                JSONArray chunks = scene.getJSONArray("chunks");
+                for (int i=0;i<chunks.length();i++) {
+                    JSONObject chunk = chunks.getJSONObject(i);
+                    int actor = chunk.optInt("actor", -1);
+                    if (actor != species && actor != 256) continue;
+                    int vertex=chunk.getInt("vertex"), start=chunk.getInt("start"), count=chunk.getInt("count");
+                    int vertexCount=(start-vertex)/20;
+                    if(vertex<0||start<=vertex||(start-vertex)%20!=0||count<3||count%3!=0||
+                            start>raw.length||count>(raw.length-start)/4||vertexCount<1)
+                        throw new IllegalArgumentException("Invalid Pokémon draw chunk");
+                    float[] vertices=new float[count*9]; int out=0;
+                    for(int k=0;k<count;k++) {
+                        int index=data.getInt(start+k*4);
+                        if(index<0||index>=vertexCount)throw new IllegalArgumentException("Pokémon index out of range");
+                        int v=vertex+index*20;
+                        vertices[out++]=data.getShort(v)/768f;
+                        vertices[out++]=data.getShort(v+2)/768f;
+                        vertices[out++]=data.getShort(v+4)/768f;
+                        vertices[out++]=((data.get(v+10)&255)-128)/127f;
+                        vertices[out++]=((data.get(v+11)&255)-128)/127f;
+                        vertices[out++]=((data.get(v+12)&255)-128)/127f;
+                        float r=(data.get(v+14)&255)/160f, g=(data.get(v+15)&255)/160f, b=(data.get(v+16)&255)/160f;
+                        vertices[out++]=Math.min(1f,r*r); vertices[out++]=Math.min(1f,g*g); vertices[out++]=Math.min(1f,b*b);
+                    }
+                    loaded.add(new Mesh(vertices));
+                }
+                if (!loaded.isEmpty()) setStatus("Enhanced battle · authentic Pokémon mesh " + species + " loaded");
+            } catch (Exception ignored) {
+                // The signed pack may not contain this optional appearance.
+            }
+            speciesModels.put(species, loaded);
+            return loaded;
+        }
+
+        private void drawPackedModel(List<Mesh> parts, float x, float z, float scale, float[] camera) {
+            float[] model=new float[16], combined=new float[16];
+            Matrix.setIdentityM(model,0);
+            Matrix.translateM(model,0,x,0f,z);
+            Matrix.scaleM(model,0,scale,scale,scale);
+            Matrix.multiplyMM(combined,0,camera,0,model,0);
+            GLES20.glUniformMatrix4fv(mvp,1,false,combined,0);
+            for(Mesh part:parts) {
+                FloatBuffer data=part.data; data.position(0);
+                GLES20.glVertexAttribPointer(position,3,GLES20.GL_FLOAT,false,36,data);
+                data.position(3);
+                GLES20.glVertexAttribPointer(normal,3,GLES20.GL_FLOAT,false,36,data);
+                data.position(6);
+                GLES20.glVertexAttribPointer(color,3,GLES20.GL_FLOAT,false,36,data);
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,part.count);
             }
         }
 
